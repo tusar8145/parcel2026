@@ -12,6 +12,7 @@ import CtaBand from "./components/CtaBand";
 import SiteFooter from "./components/SiteFooter";
 import CookieConsent from "./react/CookieConsent";
 import LegacyHashRedirect from "./LegacyHashRedirect";
+import SelectLists from "./SelectLists";
 import SiteSwitches from "./SiteSwitches";
 import { siteBranding, siteContent } from "./siteContent";
 import NewHeader from "./v2/Header";
@@ -48,6 +49,7 @@ export default async function WebsiteHomePage({ classic = false }: { classic?: b
         <StepsBand /> <FaqSection faqs={site.faqs} /> <CtaBand />{" "}
       </main>{" "}
       {classic ? <SiteFooter /> : <NewFooter />} <CookieConsent />
+      {classic ? null : <SelectLists />}
     </>
   );
 }

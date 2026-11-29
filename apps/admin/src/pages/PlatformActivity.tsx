@@ -102,7 +102,7 @@ function Live({ openTracking }: { openTracking: () => void }) {
         <Metric label="Today so far" value={num(l.today.visits)} foot={`visits · ${num(l.today.pageviews)} page views`} note={`${num(l.today.trackingLookups)} lookups`} />
       </div>
       <div className="grid-main">
-        <Panel title="Page views per minute" subtitle="The last 30 minutes · the newest minute in dark blue">
+        <Panel title="Page views per minute" subtitle="The last 30 minutes · the newest minute in the darker colour">
           <div role="img" aria-label={`Page views per minute, last 30 minutes: ${num(last30)}`} style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 130, padding: "10px 16px 4px" }}>
             {l.perMinute.map((m, i) => (
               <i key={m.minute} title={`${clock(m.minute)} · ${num(m.pageviews)} page views`} style={{ flex: 1, minHeight: 2, height: `${Math.max(2, Math.round((m.pageviews / max) * 100))}%`, background: i === l.perMinute.length - 1 ? "var(--primary)" : "var(--primary-line)", borderRadius: "3px 3px 0 0" }} />

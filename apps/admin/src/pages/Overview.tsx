@@ -284,7 +284,7 @@ interface Trend {
   previous: { booked: number; delivered: number; returned: number };
 }
 const LINES = [
-  { key: "booked", label: "Booked (not cancelled)", color: "#d2691a", upIsGood: true },
+  { key: "booked", label: "Booked (not cancelled)", color: "#e8711c", upIsGood: true },
   { key: "delivered", label: "Delivered", color: "#067647", upIsGood: true },
   { key: "returned", label: "Returned", color: "#d92d20", upIsGood: false },
 ] as const;

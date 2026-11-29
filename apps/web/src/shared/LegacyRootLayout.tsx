@@ -16,7 +16,7 @@ const BOOT_CSS = "html:not(.legacy-ready) body:has([data-legacy-boot]):not(:has(
 const SITE_BOOT_CSS =
   "html:not(.legacy-ready) main[data-boot]{position:relative;min-height:100vh}" +
   "html:not(.legacy-ready) main[data-boot]>*{opacity:0;pointer-events:none}" +
-  'html:not(.legacy-ready) main[data-boot]:before{content:"";position:absolute;top:min(34vh,260px);left:50%;width:34px;height:34px;margin-left:-17px;border:3px solid rgb(20 40 75 / 12%);border-top-color:#fbb51b;border-radius:50%;opacity:0;animation:site-spin .8s linear infinite,site-in .2s .4s forwards}' +
+  'html:not(.legacy-ready) main[data-boot]:before{content:"";position:absolute;top:min(34vh,260px);left:50%;width:34px;height:34px;margin-left:-17px;border:3px solid rgb(90 55 25 / 14%);border-top-color:#e8711c;border-radius:50%;opacity:0;animation:site-spin .8s linear infinite,site-in .2s .4s forwards}' +
   "html.legacy-ready main[data-boot]{animation:site-in .2s ease-out}" +
   "@keyframes site-in{from{opacity:0}to{opacity:1}}@keyframes site-spin{to{transform:rotate(360deg)}}";
 

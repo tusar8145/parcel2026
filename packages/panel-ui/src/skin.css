@@ -2,7 +2,7 @@
  * The panels' design (super admin, Courier Operations): a coloured menu with a drawn landscape at its foot, white
  * capitals with thin line icons, the signed-in person in the top bar, and the same colour through the whole panel.
  * Active with the "df-skin" class on <html> (each panel's main.tsx); merchants and the website don't have it.
- * Each panel gives only its colours and drawing (app/theme.css): the shared tokens of styles.css and --skin-*.
+ * The colours and drawing (the shared tokens of styles.css and --skin-*) and the workspace look on top: workspace/.
  * Status colours (good, warn, bad, info, violet) and the maps' legend colours are not changed.
  */
 .df-skin .shell { --sidebar: 260px; }

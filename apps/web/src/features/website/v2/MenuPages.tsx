@@ -23,7 +23,7 @@ function PageHero({ eyebrow, title, text, children }: { eyebrow: string; title: 
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <path d="M16 10H4m5-5-5 5 5 5" />
           </svg>
-          Back to home
+          Back
         </a>
         <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>

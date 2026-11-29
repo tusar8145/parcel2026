@@ -1,0 +1,193 @@
+/*
+ * Courier Operations and super admin: the shapes, over ../skin.css: the menu, flat rounded buttons, white fields,
+ * plain white tables and square status labels. Jira's standard patterns, in the panel's orange.
+ * Only looks: nothing here changes what a page shows or does. Colours come from theme.css.
+ */
+
+/* ── menu ── */
+html.df-skin .shell { --sidebar: 256px; --topbar: 60px; }
+html.df-skin .sidebar { --side-line: rgb(255 255 255 / 18%); }
+html.df-skin .sidebar .brand { margin: 0 8px; padding: 16px 10px; }
+/* Below the last item: room for the landscape. */
+html.df-skin .sidebar .nav { padding: 12px 10px 56px; scrollbar-color: rgb(255 255 255 / 30%) transparent; }
+html.df-skin .sidebar .nav-group + .nav-group { margin-top: 0; }
+html.df-skin .sidebar .nav-item { gap: 14px; min-height: 42px; margin-bottom: 4px; padding: 8px 12px; border-radius: 10px; font-weight: 700; letter-spacing: .04em; text-shadow: none; }
+html.df-skin .sidebar .nav-item svg { width: 20px; height: 20px; stroke-width: 1.8; }
+html.df-skin .sidebar .nav-item:not([aria-current="page"]):hover { background: rgb(255 255 255 / 12%); transform: none; }
+:is(html.df-skin, html.df-skin.df-motion) .sidebar .nav-item:hover svg { transform: none; }
+html.df-skin .sidebar .nav-sub-items { margin-left: 16px; padding-left: 0; border-left: 0; }
+html.df-skin .sidebar .nav-sub-items .nav-item { min-height: 36px; gap: 11px; font-weight: 700; }
+html.df-skin .sidebar .nav-count,
+html.df-skin .sidebar .nav-count.amber { min-width: 24px; padding: 2px 6px; border-radius: 10px; background: rgb(255 255 255 / 22%); font-weight: 800; line-height: 15px; letter-spacing: 0; }
+html.df-skin .sidebar .nav-track .nav-item[aria-current="page"] .nav-count,
+html.df-skin .sidebar .nav-track .nav-item[aria-current="page"] .nav-step { background: #fff; color: var(--o-dark); }
+html.df-skin .sidebar .nav-item:not([aria-current="page"]) .nav-count.amber { background: #fdf1d3; color: #8a5a00; }
+/* Fold-outs: a thin chevron, down; up while open. */
+html.df-skin .sidebar .nav-sub-toggle::after { display: none; }
+:is(html.df-skin, html.df-skin.df-motion) .sidebar .nav-sub-toggle > svg:last-child,
+:is(html.df-skin, html.df-skin.df-motion) .sidebar .nav-sub-toggle:hover > svg:last-child { display: block; width: 16px; height: 16px; transform: rotate(90deg); stroke-width: 2.2; }
+:is(html.df-skin, html.df-skin.df-motion) .sidebar .nav-sub-toggle[aria-expanded="true"] > svg:last-child,
+:is(html.df-skin, html.df-skin.df-motion) .sidebar .nav-sub-toggle[aria-expanded="true"]:hover > svg:last-child { transform: rotate(-90deg); }
+/* The open page: a see-through white box with a light edge. */
+html.df-skin .sidebar .nav-indicator { border: 1px solid rgb(255 255 255 / 40%); border-radius: 10px; background: rgb(255 255 255 / 24%); box-shadow: 0 6px 16px rgb(120 40 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 25%); }
+html.df-skin .sidebar .foot-link,
+html.df-skin .sidebar .app-card { border-color: rgb(255 255 255 / 30%); border-radius: 10px; }
+
+/* ── top bar, headings ── */
+html.df-skin .topbar { background: rgb(255 255 255 / 94%); }
+html.df-skin .crumb { color: var(--ink); }
+html.df-skin .crumb strong { font-weight: 700; }
+html.df-skin .gs-trigger { border-color: var(--line); border-radius: 10px; background: #fff; }
+html.df-skin .user-menu-button { font-weight: 700; }
+html.df-skin .user-menu-button:hover,
+html.df-skin .user-menu-button[aria-expanded="true"] { background: var(--primary-soft); }
+html.df-skin .page-heading h1 { font-weight: 600; }
+html.df-skin .eyebrow { color: var(--muted); font-weight: 400; letter-spacing: 0; text-transform: none; }
+
+/* ── cards ── */
+html.df-skin .panel,
+html.df-skin .mini { border-color: var(--line); }
+html.df-skin .metric { border-color: var(--line); border-radius: 12px; }
+html.df-skin button.metric:hover,
+html.df-skin a.metric:hover { border-color: var(--primary); }
+
+/* ── buttons: flat, rounded; the main one orange, the others a light brown tint ── */
+html.df-skin .button { min-height: 34px; border-color: transparent; border-radius: 8px; background: var(--o-subtle); color: var(--o-text); box-shadow: none; font-weight: 600; }
+html.df-skin .button:hover { border-color: transparent; background: var(--o-subtle-2); color: var(--ink); }
+html.df-skin .button svg { stroke-width: 2; }
+html.df-skin .button.primary,
+html.df-skin .button.primary:hover { border-color: transparent; background: var(--primary); color: #fff; box-shadow: 0 2px 6px rgb(232 113 28 / 28%); }
+html.df-skin .button.primary:hover { background: var(--o-dark); box-shadow: 0 3px 10px rgb(232 113 28 / 35%); }
+html.df-skin .button.danger { background: var(--bad-soft); color: var(--bad); }
+html.df-skin .button.danger:hover { border-color: transparent; background: #ffd5d2; color: var(--bad); }
+html.df-skin .button.danger.solid { background: #c4362c; color: #fff; }
+html.df-skin .button.danger.solid:hover { background: #9f2920; color: #fff; }
+html.df-skin .button.ghost { background: none; }
+html.df-skin .button.ghost:hover { background: var(--o-subtle); }
+html.df-skin .button.sm { min-height: 30px; }
+html.df-skin .button.dialog-close { background: none; }
+html.df-skin .button.dialog-close:hover { background: var(--o-subtle); }
+html.df-skin .link-button { font-weight: 500; }
+
+/* ── tabs: a line under the open one ── */
+html.df-skin .tabs { display: flex; gap: 4px; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+html.df-skin .tab { margin-bottom: -1px; padding: 9px 14px; border-bottom: 2px solid transparent; border-radius: 0; color: var(--o-text); font-weight: 500; }
+html.df-skin .tab:hover { background: none; color: var(--ink); }
+html.df-skin .tab[aria-selected="true"] { border-bottom-color: var(--primary); background: none; color: var(--primary); box-shadow: none; font-weight: 600; }
+html.df-skin .tab .count { background: var(--o-head); color: var(--o-text); font-weight: 600; }
+html.df-skin .tab[aria-selected="true"] .count { background: var(--primary-soft); color: var(--o-dark); }
+/* The Scan desk's list of tabs, on the left, as Jira's side menu: an even tint and coloured words on the open one (no
+   bar, shadow or movement), a grey tint under the mouse; the group titles are only labels, in the disabled colour. */
+html.df-skin .vtabs { gap: 2px; padding: 8px; border-color: var(--line); border-radius: 8px; box-shadow: none; }
+html.df-skin .vtabs-title { color: var(--muted); }
+html.df-skin .vtabs-group { padding: 14px 10px 4px; color: rgb(43 35 29 / 38%); font-weight: 600; letter-spacing: .04em; }
+html.df-skin .vtabs > .vtabs-group:first-of-type,
+html.df-skin .vtabs-indicator + .vtabs-group,
+html.df-skin .vtabs-title + .vtabs-group { padding-top: 4px; }
+html.df-skin .vtab { min-height: 34px; border-radius: 6px; color: var(--ink); text-transform: none; }
+html.df-skin .vtab:hover { background: var(--o-subtle); color: var(--ink); transform: none; }
+html.df-skin .vtab[aria-selected="true"],
+html.df-skin .vtab[aria-selected="true"]:hover { background: transparent; color: var(--o-dark); font-weight: 500; }
+html.df-skin .vtabs-indicator { border-radius: 6px; background: var(--primary-soft); box-shadow: none; }
+html.df-skin .vtab .count { background: var(--o-head); color: var(--o-text); }
+html.df-skin .vtab[aria-selected="true"] .count { background: #fff; color: var(--o-dark); }
+html.df-skin .seg-tabs button.on { color: var(--primary); }
+/* A page's tabs drawn as .seg-tabs (super admin) are the same underlined tabs; a switch (role="group") stays a switch. */
+html.df-skin .seg-tabs[role="tablist"] { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+html.df-skin .seg-tabs[role="tablist"] button { margin-bottom: -1px; padding: 9px 14px; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--o-text); }
+html.df-skin .seg-tabs[role="tablist"] button:hover { color: var(--ink); }
+html.df-skin .seg-tabs[role="tablist"] button.on { border-bottom-color: var(--primary); box-shadow: none; color: var(--primary); }
+
+/* ── fields: white, a thin edge, orange while typed in ── */
+html.df-skin .input,
+html.df-skin .select,
+html.df-skin .textarea,
+html.df-skin .search input { border-color: rgb(0 0 0 / 23%); border-radius: 8px; background-color: #fff; color: var(--ink); }
+html.df-skin .input:hover:not(:disabled),
+html.df-skin .select:hover:not(:disabled),
+html.df-skin .textarea:hover:not(:disabled),
+html.df-skin .search input:hover { border-color: var(--ink); }
+html.df-skin .input:focus:not(:disabled),
+html.df-skin .select:focus:not(:disabled),
+html.df-skin .textarea:focus:not(:disabled),
+html.df-skin .search input:focus,
+html.df-skin .dropdown-button.open:not(:disabled) { border-color: var(--primary); box-shadow: var(--ring); }
+html.df-skin .input[aria-invalid="true"]:not(:disabled),
+html.df-skin .select[aria-invalid="true"]:not(:disabled),
+html.df-skin .textarea[aria-invalid="true"]:not(:disabled) { border-color: var(--bad); }
+html.df-skin .input:disabled,
+html.df-skin .select:disabled { border-color: var(--line); background-color: var(--surface-3); color: var(--faint); }
+html.df-skin :is(.input, .textarea, .search input)::placeholder { color: #7d6f62; opacity: 1; }
+html.df-skin :where(.field > span:not(.error, .pill)),
+html.df-skin :where(.field-label) { color: var(--muted); }
+/* Phone: the country code and the number are one field (the edge is around both). */
+html.df-skin .phone-input { border: 1px solid rgb(0 0 0 / 23%); border-radius: 8px; background: #fff; overflow: hidden; transition: border-color .2s ease, box-shadow .2s ease; }
+html.df-skin .phone-input > span { flex: none; border: 0; border-right: 1px solid var(--line-strong); border-radius: 0; background: var(--surface-3); color: var(--o-text); }
+html.df-skin .phone-input .input,
+html.df-skin .phone-input .input:hover:not(:disabled),
+html.df-skin .phone-input .input:focus:not(:disabled),
+html.df-skin .phone-input .input[aria-invalid="true"]:not(:disabled) { min-width: 0; min-height: 34px; border: 0; border-radius: 0; outline: 0; box-shadow: none; }
+html.df-skin .phone-input:hover { border-color: var(--ink); }
+html.df-skin .phone-input:has(.input[aria-invalid="true"]) { border-color: var(--bad); }
+html.df-skin .phone-input:focus-within { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+html.df-skin .phone-input:has(.input:disabled) { border-color: var(--line); background: var(--surface-3); }
+/* Filters above a list: tinted, without an edge (a search box stays a white field). */
+html.df-skin :is(.tools, .heading-actions, .topbar) .dropdown-button:not(.open) { border-color: transparent; background-color: var(--o-subtle); font-weight: 500; }
+html.df-skin :is(.tools, .heading-actions, .topbar) .dropdown-button:hover:not(:disabled, .open) { border-color: transparent; background-color: var(--o-subtle-2); }
+html.df-skin .tools :is(.input, .select) { min-height: 32px; }
+html.df-skin .dropdown-menu,
+html.df-skin .menu { border-color: var(--line); border-radius: 10px; box-shadow: var(--shadow-lg); }
+html.df-skin .dropdown-option.active,
+html.df-skin .menu-item:hover,
+html.df-skin .menu-item:focus-visible { background: var(--o-subtle); }
+html.df-skin .dropdown-option.selected { background: var(--primary-soft); color: var(--o-dark); }
+html.df-skin input[type="file"]::file-selector-button { border-color: transparent; background: var(--o-subtle); color: var(--muted); }
+html.df-skin dialog.dialog { border-radius: 14px; }
+
+/* ── tables: white heading row over a thicker line, quiet lines between the rows ── */
+html.df-skin .table th { padding: 10px 14px; background: #fff; border-bottom: 2px solid var(--o-head); color: var(--o-text); font-weight: 600; letter-spacing: 0; text-transform: none; }
+html.df-skin .table td { padding: 8px 14px; border-bottom-color: var(--o-cell); vertical-align: middle; }
+:where(html.df-skin) .table td { color: var(--ink); }
+html.df-skin .table td.check-cell,
+html.df-skin .table th.check-cell { padding-right: 0; }
+html.df-skin .table thead .sticky-actions { background: #fff; }
+html.df-skin .table .strong { font-weight: 500; }
+html.df-skin .table tbody tr:hover td,
+html.df-skin .table tbody tr:hover .sticky-actions { background: var(--skin-row); }
+html.df-skin .table tr.selected td,
+html.df-skin .table tr.selected .sticky-actions { background: #fceee4 !important; }
+html.df-skin .table tbody tr.group-row td,
+html.df-skin .table tbody tr.group-row:hover td { background: #faf6f1; border-bottom-color: var(--o-head); color: var(--o-text); font-weight: 600; letter-spacing: 0; }
+html.df-skin .tracking { color: var(--primary); font-weight: 500; }
+
+/* ── status labels: one colour per meaning (blue on the way, green done, yellow waiting, red problem, grey off, violet returned) ── */
+html.df-skin .pill { padding: 2px 7px; border-radius: 3px; background: #cce0ff; color: #0055cc; font-weight: 700; line-height: 17px; text-transform: uppercase; }
+html.df-skin .pill.good { background: #baf3db; color: #216e4e; }
+html.df-skin .pill.warn { background: #f8e6a0; color: #7f5f01; }
+html.df-skin .pill.bad { background: #ffd5d2; color: #ae2e24; }
+html.df-skin .pill.neutral { background: #e7ded3; color: #5f5248; }
+html.df-skin .pill.violet { background: #dfd8fd; color: #5e4db2; }
+/* A long label in a table goes on two lines, so the columns beside it keep their room. */
+html.df-skin .table td .pill { width: max-content; max-width: 210px; white-space: normal; }
+html.df-skin .table th button { letter-spacing: 0 !important; text-transform: none !important; }
+/* System guide: the same tabs and tables. */
+html.df-skin .sg-tabs { display: flex; gap: 4px; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+html.df-skin .sg-tabs button { margin-bottom: -1px; padding: 9px 14px; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--o-text); font-weight: 500; }
+html.df-skin .sg-tabs button:hover { background: none; color: var(--ink); }
+html.df-skin .sg-tabs button[aria-selected="true"] { border-bottom-color: var(--primary); background: none; box-shadow: none; color: var(--primary); }
+html.df-skin .sg th { border-bottom: 2px solid var(--o-head); background: #fff; color: var(--o-text); font-weight: 600; letter-spacing: 0; text-transform: none; }
+::selection { background: #fbd3b0; color: #3a1d05; }
+
+@media (max-width: 1024px) { html.df-skin .sidebar { width: 256px; } }
+@media (max-width: 720px) {
+  html.df-skin .tabs { flex-wrap: nowrap; overflow-x: auto; }
+  html.df-skin table.parcels td { padding: 3px 0; }
+}
+/* Tick boxes everywhere (table rows too), not the browser blue. */
+html.df-skin :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--primary); }
+/* Narrow screens: a page stays as wide as the screen (its tabs and tables scroll inside it). */
+@media (max-width: 900px) { html.df-skin .page-col { width: 100%; } }
+/* A fold-out with a count: the chevron stays in line with the others. */
+html.df-skin .sidebar .nav-sub-toggle:has(.nav-count) { gap: 8px; }
+html.df-skin .sidebar .nav-sub-toggle:has(.nav-count) > svg:first-child { margin-right: 6px; }
+html.df-skin .sidebar .nav-sub-toggle > .nav-count + svg:last-child { margin-left: 0; }

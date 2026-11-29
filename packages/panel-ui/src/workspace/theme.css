@@ -1,0 +1,47 @@
+/*
+ * Courier Operations and super admin: the colours (warm orange on cream), over the panels' design (../skin.css).
+ * look.css: the shapes (menu, buttons, fields, tables, labels). type.css: the lettering.
+ * The status colours (good, warn, bad, info, violet) are not changed: they are the panels' own (../styles.css).
+ */
+html.df-skin {
+  --bg: #f7f4ef;
+  --surface-2: #fcfaf7;
+  --surface-3: #f3ede6;
+  --line: #ece4da;
+  --line-strong: #e7ded3;
+  --ink: #2b231d;
+  --ink-2: #4a3d34;
+  --muted: #5f5248;
+  --faint: #74685d;
+  --primary: #e8711c;
+  --primary-soft: #fdeee2;
+  --primary-line: #f3c29a;
+  --radius: 8px;
+  --shadow-sm: 0 1px 2px rgb(60 36 16 / 4%);
+  --shadow: 0 2px 8px rgb(60 36 16 / 8%);
+  --shadow-lg: 0 10px 30px rgb(60 36 16 / 14%);
+  --ring: inset 0 0 0 1px var(--primary);
+
+  /* For look.css: a darker orange, the brown tints, the table's lines. */
+  --o-dark: #c2560d;
+  --o-subtle: rgb(90 55 25 / 7%);
+  --o-subtle-2: rgb(90 55 25 / 15%);
+  --o-cell: #f3ede6;
+  --o-head: #e7ded3;
+  --o-text: #5f5248;
+
+  --skin-scene: url("./sidebar-scene.svg");
+  --skin-menu: linear-gradient(180deg, #f39a3d 0%, #ec7a22 42%, #e0621a 100%);
+  --skin-mid: #ec7a22;
+  --skin-deep: 122 46 5;
+  --skin-card: rgb(255 255 255 / 16%);
+  --skin-button: #e8711c;
+  --skin-accent: #e8711c;
+  --skin-avatar: linear-gradient(180deg, #f39a3d 0%, #ec7a22 42%, #e0621a 100%);
+  --skin-picked: #fbd9bd;
+  --skin-th: #fff;
+  --skin-th-ink: #5f5248;
+  --skin-row: #f7f4f2;
+  --skin-glow: #fde2c6;
+  --skin-backdrop: rgb(43 35 29 / 48%);
+}

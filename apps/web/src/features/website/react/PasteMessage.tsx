@@ -51,9 +51,9 @@ export function PasteMessage({ kind = "customer", onFill }: { kind?: "customer" 
   };
 
   return (
-    <div className="field full df-paste" style={{ border: "1px dashed #b8cdc4", borderRadius: 12, padding: open ? "12px 14px" : "10px 14px", background: "#f6fbf8" }}>
+    <div className="field full df-paste" style={{ border: "1px dashed var(--line, #b8cdc4)", borderRadius: 12, padding: open ? "12px 14px" : "10px 14px", background: "var(--field, #f6fbf8)" }}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: 0, background: "transparent", padding: 0, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit" }}>
-        <span aria-hidden="true" style={{ display: "grid", placeItems: "center", flex: "none", width: 34, height: 34, borderRadius: 10, background: "linear-gradient(135deg, #0b8a6c, #34b28f)", color: "#fff", boxShadow: "0 4px 10px #087e6730" }}>
+        <span aria-hidden="true" style={{ display: "grid", placeItems: "center", flex: "none", width: 34, height: 34, borderRadius: 10, background: "var(--green, #0b8a6c)", color: "#fff", boxShadow: "none" }}>
           <AiIcon />
         </span>
         <span style={{ flex: 1 }}>
@@ -73,7 +73,7 @@ export function PasteMessage({ kind = "customer", onFill }: { kind?: "customer" 
             rows={5}
             maxLength={3000}
             placeholder={"e.g.\nName: Ayesha Rahman\nPhone: 01712345678\nAddress: House 12, Road 5, Dhanmondi, Dhaka\nCOD: 1250"}
-            style={{ width: "100%", padding: "10px 12px", border: "1px solid #dfe8e2", borderRadius: 10, font: "inherit", fontSize: 14, resize: "vertical", background: "#fff" }}
+            style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line, #dfe8e2)", borderRadius: 10, font: "inherit", fontSize: 14, resize: "vertical", background: "#fff" }}
           />
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <button type="button" className="button button-primary" onClick={() => void read()} disabled={busy}>

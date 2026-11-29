@@ -126,7 +126,7 @@ export default function CookieConsent() {
         alignItems: "center",
         flexWrap: "wrap",
         background: "#fff",
-        border: "1px solid #dfe8e2",
+        border: "1px solid var(--line, #dfe8e2)",
         borderRadius: 14,
         boxShadow: "0 18px 40px #0f2b2022",
         fontSize: 14,

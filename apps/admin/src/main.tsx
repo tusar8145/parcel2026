@@ -7,9 +7,12 @@ import { queryClient } from "@panel/lib/queryClient";
 import App from "@/app/App";
 import "@panel/styles.css";
 import "@panel/skin.css";
+import "@panel/workspace/theme.css";
+import "@panel/workspace/look.css";
+import "@panel/workspace/type.css";
 import "@/app/theme.css";
 
-// The panels' design (packages/panel-ui/src/skin.css), in this panel's colours (app/theme.css).
+// The panels' design (packages/panel-ui/src/skin.css), in the workspace look (packages/panel-ui/src/workspace, as Courier Operations) and this menu's own sizes (app/theme.css).
 document.documentElement.classList.add("df-skin");
 
 createRoot(document.getElementById("root")!).render(

@@ -7,6 +7,7 @@ import { Field, PhoneInput, TextInput, cooldownFrom, rules, useBusy, useCountdow
 const badge = (verified: boolean) =>
   ({
     display: "inline-block",
+    justifySelf: "start",
     marginLeft: 8,
     padding: "2px 8px",
     borderRadius: 999,

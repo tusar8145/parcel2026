@@ -681,7 +681,7 @@ export default function BookingView() {
           </div>
         </div>
         {!isCustomer && guest ? (
-          <div className="field full" data-guest-verification="1" style={{ padding: 14, border: "1px solid #dfe8e2", borderRadius: 10, background: "#f8faf8" }}>
+          <div className="field full" data-guest-verification="1" style={{ padding: 14, border: "1px solid var(--line, #dfe8e2)", borderRadius: 10, background: "var(--field, #f8faf8)" }}>
             <strong>{"Confirm your phone number"}</strong>
             <p className="route-note" style={{ margin: "4px 0 10px" }}>
               {`Enter the 6-digit code we sent to +880 ${v.requestPhone}. `}

@@ -14,7 +14,7 @@ export function LegalPage({ page, edited }: { page: WebsitePage; edited: boolean
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7">
             <path d="M16 10H4m5 5-5-5 5-5" />
           </svg>
-          {"Back to home"}
+          {"Back"}
         </a>
         <div className="route-intro">
           <p className="eyebrow">{"Legal"}</p>

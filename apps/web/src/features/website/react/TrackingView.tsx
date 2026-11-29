@@ -586,7 +586,7 @@ function ProofCard({ item, proof, owner }: { item: Item; proof: Proof | null; ow
       ) : null}
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt={`${PROOF[proof!.method] ?? "Proof"} of delivery`} style={{ marginTop: 10, maxWidth: "100%", maxHeight: 180, borderRadius: 8, border: "1px solid #dfe8e2", background: "#fff" }} />
+        <img src={image} alt={`${PROOF[proof!.method] ?? "Proof"} of delivery`} style={{ marginTop: 10, maxWidth: "100%", maxHeight: 180, borderRadius: 8, border: "1px solid var(--line, #dfe8e2)", background: "#fff" }} />
       ) : null}
       {item.deliveredAt ? (
         <p style={{ marginTop: 8 }}>

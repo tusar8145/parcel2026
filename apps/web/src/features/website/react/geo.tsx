@@ -117,7 +117,7 @@ export function AddressSearch({ id, onPick, placeholder = "Search for a road, ar
             padding: 4,
             listStyle: "none",
             background: "#fff",
-            border: "1px solid #dfe8e2",
+            border: "1px solid var(--line, #dfe8e2)",
             borderRadius: 8,
             boxShadow: "0 10px 24px #0f2b2014",
           }}
@@ -128,7 +128,7 @@ export function AddressSearch({ id, onPick, placeholder = "Search for a road, ar
               role="option"
               aria-selected={i === active}
               onMouseDown={e => (e.preventDefault(), pick(place))}
-              style={{ padding: "8px 10px", borderRadius: 6, cursor: "pointer", fontSize: 13, background: i === active ? "#eef6f2" : undefined }}
+              style={{ padding: "8px 10px", borderRadius: 6, cursor: "pointer", fontSize: 13, background: i === active ? "var(--mint, #eef6f2)" : undefined }}
             >
               {place.label}
             </li>
@@ -232,7 +232,7 @@ export function MapPin({
   if (failed) return <small className="field-hint">{"The map isn't available right now. The typed address is enough."}</small>;
   return (
     <div>
-      <div ref={box} className="df-map" style={{ height, borderRadius: 10, border: "1px solid #dfe8e2", overflow: "hidden", isolation: "isolate", zIndex: 0 }} aria-label="Map: click or drag the pin to the exact spot" />
+      <div ref={box} className="df-map" style={{ height, borderRadius: 10, border: "1px solid var(--line, #dfe8e2)", overflow: "hidden", isolation: "isolate", zIndex: 0 }} aria-label="Map: click or drag the pin to the exact spot" />
       <small className="field-hint">{value ? `Pin set at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}. Drag it to adjust.` : "Optional: click the map to drop a pin at the exact door."}</small>
     </div>
   );

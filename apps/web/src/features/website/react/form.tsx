@@ -172,16 +172,17 @@ export function PhoneInput({ bound, error, placeholder = "17XXXXXXXX", disabled 
   return (
     <div className="df-phone" style={{ display: "flex", alignItems: "stretch", width: "100%" }}>
       <span
+        className="df-phone-code"
         aria-hidden="true"
         style={{
           display: "inline-flex",
           alignItems: "center",
           padding: "0 10px",
-          border: "1px solid #d9e2dc",
+          border: "1px solid var(--field-line, #d9e2dc)",
           borderRight: 0,
           borderRadius: "9px 0 0 9px",
-          background: "#f4f7f5",
-          color: "#5d6f6a",
+          background: "var(--mint, #f4f7f5)",
+          color: "var(--muted, #5d6f6a)",
           fontWeight: 600,
           fontSize: 14,
         }}

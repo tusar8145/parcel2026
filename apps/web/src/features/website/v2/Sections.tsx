@@ -58,8 +58,8 @@ export function Partners() {
         <div className="v2-partner-art" aria-hidden="true">
           <svg viewBox="0 0 220 90" fill="none">
             <path d="M28 58c30 18 62 22 92 8s52-10 70 6" stroke="#fff" strokeWidth="2.4" strokeDasharray="6 7" strokeLinecap="round" />
-            <path d="M28 8a17 17 0 0 1 17 17c0 13-17 31-17 31S11 38 11 25A17 17 0 0 1 28 8z" fill="#fbb51b" />
-            <circle cx="28" cy="25" r="6" fill="#14284b" />
+            <path d="M28 8a17 17 0 0 1 17 17c0 13-17 31-17 31S11 38 11 25A17 17 0 0 1 28 8z" fill="#fff3e6" />
+            <circle cx="28" cy="25" r="6" fill="#7a2e05" />
             <path d="m168 50 26-12 26 12v26l-26 12-26-12z" fill="#e7a14b" />
             <path d="m168 50 26 12 26-12M194 62v26" stroke="#b9772c" strokeWidth="2" />
             <path d="m181 44 26 12" stroke="#f7d9a8" strokeWidth="5" />

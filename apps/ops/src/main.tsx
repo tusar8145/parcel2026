@@ -9,10 +9,12 @@ import { arriveFromClassic } from "@/app/links";
 import "@panel/styles.css";
 import "@/app/motion.css";
 import "@panel/skin.css";
-import "@/app/theme.css";
+import "@panel/workspace/theme.css";
+import "@panel/workspace/look.css";
+import "@panel/workspace/type.css";
 
 // Smooth opening and closing across Courier Operations (app/motion.css; dialogs fade out before they go).
-// "df-skin": the panels' design (packages/panel-ui/src/skin.css), in this panel's colours (app/theme.css).
+// "df-skin": the panels' design (packages/panel-ui/src/skin.css), in the workspace look (packages/panel-ui/src/workspace).
 document.documentElement.classList.add("df-motion", "df-skin");
 
 arriveFromClassic();

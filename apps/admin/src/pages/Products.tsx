@@ -153,7 +153,7 @@ export default function Products() {
                   <tr>
                     <th aria-sort={sort === "asc" ? "ascending" : sort === "desc" ? "descending" : "none"}>
                       <button type="button" className="link-button" title="Sort by name" onClick={() => setSort(sort === "asc" ? "desc" : "asc")} style={{ font: "inherit", letterSpacing: "inherit", textTransform: "inherit", color: "inherit" }}>
-                        PRODUCT <span aria-hidden="true">{sort === "asc" ? "▲" : sort === "desc" ? "▼" : "↕"}</span>
+                        Product <span aria-hidden="true">{sort === "asc" ? "▲" : sort === "desc" ? "▼" : "↕"}</span>
                       </button>
                     </th>
                     <th>Type</th>

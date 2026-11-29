@@ -15,6 +15,7 @@ import CtaBand from "./components/CtaBand";
 import SiteFooter from "./components/SiteFooter";
 import Toast from "./components/Toast";
 import WebsiteApp from "./react/WebsiteApp";
+import BackLink from "./BackLink";
 import PanelAssetPrefetch from "./PanelAssetPrefetch";
 import { WEBSITE_ROUTES } from "./routes";
 import { scripts } from "./scripts";
@@ -76,6 +77,7 @@ export default async function WebsitePage({
       {classic ? <SiteFooter /> : <NewFooter />} <Toast />{" "}
       <script id="dfRoutes" type="application/json" dangerouslySetInnerHTML={{ __html: ROUTE_TABLE }} />
       <WebsiteApp />
+      <BackLink />
       {panelAssets ? <PanelAssetPrefetch /> : null}
       <LegacyScripts scripts={scripts} />
     </>

@@ -7,6 +7,15 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.62.0 — 2026-11-29
+- Courier Operations and super admin: a new look in warm orange on cream: the menu with a landscape and a light box on the open page; flat rounded buttons (orange for the main one, light brown for the others); white fields that turn orange while you type; filters as tinted buttons; white tables with quiet lines; square status labels in capitals (each status colour means the same as before); tabs with a line under the open one. Every page, button and count is where it was; the merchant panel is as before.
+- Courier Operations and super admin: the lettering is Inter, in the same sizes as before.
+- Courier Operations on phones: pages stay as wide as the screen (Riders ran off to the right).
+- Website: the panels' colours: cream pages with white cards, orange buttons and links, orange bands (top bar, page headings, log in, steps) and a brown footer; the delivered, on the way and needs a look labels are green, blue and yellow; the price summary on the Pricing page is grey. Words and typeface are as before; /classic is unchanged.
+- Website: Back at the top of a page goes to the page you came from (it always went home).
+- Website: fields and dropdowns as in Courier Operations: every dropdown opens the same list (a search box in longer ones), and +880 with the number is one field. Larger words on the log in and sign up buttons.
+- Website: wider forms. Request a pickup is as wide as the page (it was 900 pixels, now 1200); Sign up, the price form and the customer area forms (booking, profile, addresses, support) are wider too.
+
 ## 1.61.2 — 2026-11-25
 - Website: the uploaded logo is white in the navy footer, so its dark letters can be read.
 

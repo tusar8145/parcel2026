@@ -60,11 +60,11 @@ export function useAlreadySignedIn(): SessionUser | null | undefined {
 
 const SPIN_CSS = `
 @keyframes df-spin { to { transform: rotate(360deg); } }
-.df-spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgb(0 0 0 / 10%); border-top-color: var(--accent, #f5b301); animation: df-spin 0.8s linear infinite; }
+.df-spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgb(0 0 0 / 10%); border-top-color: var(--accent, #e8711c); animation: df-spin 0.8s linear infinite; }
 .df-opening { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: rgb(255 255 255 / 96%); backdrop-filter: blur(4px); }
-.df-opening-card { display: grid; justify-items: center; gap: 14px; padding: 28px 32px; text-align: center; color: #12213f; }
+.df-opening-card { display: grid; justify-items: center; gap: 14px; padding: 28px 32px; text-align: center; color: #2b231d; }
 .df-opening-card strong { font-size: 18px; }
-.df-opening-card p { margin: 0; font-size: 14px; color: #5b6478; }
+.df-opening-card p { margin: 0; font-size: 14px; color: #5f5248; }
 @media (prefers-reduced-motion: reduce) { .df-spinner { animation-duration: 2.4s; } }
 `;
 
@@ -407,7 +407,7 @@ function MfaSetupForm({ challenge, onBack, onEnabled }: { challenge: MfaChalleng
         {setup ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={setup.qrDataUrl} alt="QR code for your authenticator app" width={180} height={180} style={{ border: "1px solid #dfe8e2", borderRadius: 8 }} />
+            <img src={setup.qrDataUrl} alt="QR code for your authenticator app" width={180} height={180} style={{ border: "1px solid var(--line, #dfe8e2)", borderRadius: 8 }} />
             {secret ? (
               <small style={{ maxWidth: 260 }}>
                 {"Can't scan it? Enter this key: "}
@@ -446,7 +446,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       <p className="field full route-note">{"If you lose your phone, each of these codes lets you sign in once. They won't be shown again."}</p>
       <div className="field full" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 8, fontFamily: "monospace", fontSize: 15 }}>
         {codes.map(code => (
-          <code key={code} style={{ padding: "8px 10px", border: "1px solid #dfe8e2", borderRadius: 8, background: "#f8faf8" }}>
+          <code key={code} style={{ padding: "8px 10px", border: "1px solid var(--line, #dfe8e2)", borderRadius: 8, background: "var(--field, #f8faf8)" }}>
             {code}
           </code>
         ))}

@@ -1,0 +1,50 @@
+/*
+ * Courier Operations' and super admin's lettering: Inter, with EGWMS's weights and letter spacing. The sizes are the panels'
+ * own (styles.css, skin.css): none is set here. The files are in ./fonts (Inter 5.3.0, OFL: ./fonts/LICENSE). Bengali stays in Noto Sans Bengali.
+ */
+@font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("./fonts/inter-latin-ext-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+html.df-skin { --font: "Inter Variable", "Inter", "Noto Sans Bengali", "IBM Plex Sans", "Segoe UI", sans-serif; }
+html.df-skin body { color: var(--ink); }
+html.df-skin :is(h1, h2, h3, h4) { letter-spacing: 0; }
+
+/* Menu and top bar. */
+html.df-skin .sidebar .nav-item,
+html.df-skin .sidebar .nav-sub-items .nav-item,
+html.df-skin .sidebar .nav-track .nav-item[aria-current="page"] { font-weight: 700; letter-spacing: .04em; }
+html.df-skin .user-menu-button,
+html.df-skin .user-menu-head strong,
+html.df-skin .live-chip { font-weight: 700; }
+
+/* Headings and cards. */
+html.df-skin .page-heading h1 { font-weight: 600; }
+html.df-skin .eyebrow,
+html.df-skin .subtitle { color: var(--ink); font-weight: 400; }
+html.df-skin .panel-title { font-weight: 600; }
+html.df-skin :is(.dialog-head, .drawer-head) h2 { font-weight: 650; }
+html.df-skin .metric-head { font-weight: 500; }
+html.df-skin .metric-value { font-weight: 600; letter-spacing: 0; }
+html.df-skin .section-title { font-weight: 700; letter-spacing: .06em; }
+
+/* Buttons, tabs, filters, menus, fields. */
+html.df-skin .button { font-weight: 600; }
+html.df-skin .tab,
+html.df-skin .tab[aria-selected="true"],
+html.df-skin .vtab,
+html.df-skin .seg-tabs button,
+html.df-skin :is(.tools, .heading-actions, .topbar) .dropdown-button { font-weight: 500; }
+html.df-skin .dropdown-option.selected,
+html.df-skin :where(.field > span:not(.error, .pill)),
+html.df-skin :where(.field-label) { font-weight: 600; }
+html.df-skin .menu-item,
+html.df-skin .dropdown-option:not(.selected),
+html.df-skin .input,
+html.df-skin .select:not(.dropdown-button),
+html.df-skin .textarea { font-weight: 400; }
+
+/* Tables and labels. */
+html.df-skin .table th { font-weight: 600; }
+html.df-skin .table :is(.strong, strong) { font-weight: 500; }
+html.df-skin .tracking { font-weight: 500; }
+html.df-skin .pill { font-weight: 700; }

@@ -13,7 +13,7 @@ export function ClosedPage({ route }: { route: string }) {
     <section className="route-view">
       <div className="route-shell">
         <a className="route-back" href="/">
-          {"Back to home"}
+          {"Back"}
         </a>
         <div className="route-intro">
           <h1>{title}</h1>

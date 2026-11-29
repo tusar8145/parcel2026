@@ -28,7 +28,10 @@
   const THRESHOLD = 12;
   /** Panels where every single select opens the searchable list (not only long ones). */
   const EVERY_SELECT = new Set(["courier-operation", "ecommerce-merchant", "banking-merchant", "super-admin"]);
-  const panelThreshold = () => (EVERY_SELECT.has(document.body?.dataset.app) ? 0 : THRESHOLD);
+  /** The website's new design too (data-site="new"); its short lists show no search box (see openFor). */
+  const newSite = () => document.body?.dataset.site === "new";
+  const panelThreshold = () => (EVERY_SELECT.has(document.body?.dataset.app) || newSite() ? 0 : THRESHOLD);
+  const SHORT = 8;
   let uid = 0;
   let open = null; // { select, pop, input, list, items, active, observer, query }
 
@@ -140,6 +143,11 @@ select[data-df-ss]:disabled{background-color:#f5f7fa;color:#98a2b3;cursor:not-al
     container.append(pop);
     const input = pop.querySelector(".df-ss-input");
     const list = pop.querySelector(".df-ss-list");
+    // A short list on the website: just the options (typing still filters; no keyboard pops up on phones).
+    if (newSite() && select.options.length <= SHORT) {
+      pop.classList.add("df-ss-short");
+      input.setAttribute("inputmode", "none");
+    }
     open = { select, pop, input, list, id, items: [], active: -1, query };
     input.value = query;
     render(true);
@@ -396,7 +404,7 @@ select[data-df-ss]:disabled{background-color:#f5f7fa;color:#98a2b3;cursor:not-al
     injectStyles();
     // The website keeps its markup identical to design-reference/ (DOM parity tests): there the hints
     // are added when a select is focused or opened, not up front.
-    if (document.body.dataset.app === "website") return;
+    if (document.body.dataset.app === "website" && !newSite()) return;
     scan();
     new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true });
   };

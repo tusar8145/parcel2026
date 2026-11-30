@@ -56,7 +56,7 @@ export function CnPhotos({ trackingId }: { trackingId: string }) {
   const q = useQuery({ queryKey: ["cn-captures", trackingId], queryFn: () => api<{ items: Capture[] }>(`/cn/parcels/${encodeURIComponent(trackingId)}/captures`), refetchInterval: d => (d.state.data?.items.some(i => i.status === "READING") ? 4000 : false) });
   const items = q.data?.items ?? [];
   if (q.isLoading) return <p className="muted">Loading…</p>;
-  if (!items.length) return <p className="muted" style={{ margin: 0 }}>No CN_Scan photo yet.</p>;
+  if (!items.length) return <p className="muted" style={{ margin: 0 }}>No CN Scan photo yet.</p>;
   return (
     <div style={{ display: "grid", gap: 10 }}>
       {items.map(c => {

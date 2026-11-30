@@ -51,7 +51,7 @@ export default function CnScan() {
     try {
       await api("/cn/settings", { method: "PUT", body: { aiEnabled: on, dailyLimit } });
       await qc.invalidateQueries({ queryKey: ["admin", "cn-settings"] });
-      toast("AI CN_Scan settings saved.", "good");
+      toast("AI CN Scan settings saved.", "good");
     } catch (err) {
       toastError(err);
     } finally {
@@ -62,7 +62,7 @@ export default function CnScan() {
   const u = usage.data;
   return (
     <>
-      <PageHeading eyebrow="Operational settings" title="AI CN_Scan" subtitle="The Ops and Rider apps' CN_Scan: a photo of the parcel with its CN label; the AI reads the recipient, phone, address and COD into the parcel." />
+      <PageHeading eyebrow="Operational settings" title="AI CN Scan" subtitle="The Ops and Rider apps' CN Scan: a photo of the parcel with its CN label; the AI reads the recipient, phone, address and COD into the parcel." />
       <Panel title="AI reading" subtitle="Off, or over today's limit: the photo and the CN are still kept, and the details are typed in Courier Operations.">
         <div className="panel-body" style={{ display: "grid", gap: 14, maxWidth: 560 }}>
           {s && !s.aiAvailable ? <div className="callout warn">The AI isn't set up on the server (no Claude key), so photos are kept but not read.</div> : null}
@@ -92,7 +92,7 @@ export default function CnScan() {
         }
       >
         <div className="metrics" style={{ padding: "12px 16px 0" }}>
-          <Metric label="Photos" icon="camera" value={u ? num(u.photos) : "—"} foot={u ? `${num(u.skipped)} not read` : ""} note="CN_Scan" />
+          <Metric label="Photos" icon="camera" value={u ? num(u.photos) : "—"} foot={u ? `${num(u.skipped)} not read` : ""} note="CN Scan" />
           <Metric label="Read by AI" icon="check" value={u ? num(u.reads) : "—"} foot="" note="readings" />
           <Metric label="Estimated cost" icon="chart" value={u ? usd(u.costUsd) : "—"} foot={u && u.reads ? `${usd(u.costUsd / u.reads)} per photo` : ""} note="USD" />
         </div>

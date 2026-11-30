@@ -7,6 +7,12 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.66.0 — 2026-12-01
+- Merchant Overview: a second row of cards, like the first: how many parcels are Picked up, At hub, In transit and Out for delivery right now (Delivered and Needs attention are in the first row); a click opens All requests showing just those. They take the place of the small status tiles.
+- Super admin: the four AI settings (AI Scan with phone, AI CN Scan, AI Product & Address, AI best route) are grouped under Operational › AI settings.
+- CN_Scan is written "CN Scan" in Courier Operations and super admin.
+- Courier Operations › Log in as: starts on full access (for those allowed it) and 30 minutes, and "Open in a new tab" opens the account at once, without a second confirmation.
+
 ## 1.65.0 — 2026-12-01
 - Merchant Overview: how many parcels are Picked up, In transit, Out for delivery and Delivered right now; a click opens All requests showing just those.
 - Merchant Services & pricing: simpler: a small card per kind of service, one line per service (included, its price, or Request), packed without gaps; the worked examples are gone (the calculator gives any price).

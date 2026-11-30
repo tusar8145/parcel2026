@@ -193,7 +193,7 @@ export function DrawerContent({ id, matches, close, closeRef, wide = false }: { 
               <MessagesCombined p={p} />
               {p.cnFlow ? (
                 <section>
-                  <h3 className="section-title">CN photos (CN_Scan)</h3>
+                  <h3 className="section-title">CN photos (CN Scan)</h3>
                   <CnPhotos trackingId={p.trackingId} />
                 </section>
               ) : null}
@@ -309,7 +309,7 @@ export function DrawerContent({ id, matches, close, closeRef, wide = false }: { 
             ) : null}
             {p.cnFlow ? (
               <section>
-                <h3 className="section-title">CN photos (CN_Scan)</h3>
+                <h3 className="section-title">CN photos (CN Scan)</h3>
                 <CnPhotos trackingId={p.trackingId} />
               </section>
             ) : null}

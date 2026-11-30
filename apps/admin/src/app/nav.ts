@@ -46,7 +46,7 @@ export const PAGES: PageDef[] = [
   { id: "Invoice settings", label: "Invoice settings", slug: "invoice-settings", icon: "file" },
   { id: "Import settings", label: "Import Template settings", slug: "import-settings", icon: "upload", legacy: ["import-template-settings"] },
   { id: "Scan usage", label: "AI Scan with phone", slug: "scan-usage", icon: "camera" },
-  { id: "CN scan", label: "AI CN_Scan", slug: "cn-scan", icon: "camera" },
+  { id: "CN scan", label: "AI CN Scan", slug: "cn-scan", icon: "camera" },
   { id: "AI import", label: "AI Product & Address", slug: "ai-import", icon: "sheet" },
   { id: "AI address reading", label: "AI best route", slug: "ai-address-reading", icon: "pin" },
   { id: "Address", label: "Address", slug: "address", icon: "pin" },
@@ -78,7 +78,18 @@ export const MENU: { label: string; entries: MenuEntry[] }[] = [
       {
         label: "Operational",
         icon: "sheet",
-        items: ["Return reasons", "Receiver relations", "Fail delivery reasons", "Products", "Priorities", "Delivery types", "Invoice settings", "Import settings", "Scan usage", "CN scan", "AI import", "AI address reading"],
+        items: [
+          "Return reasons",
+          "Receiver relations",
+          "Fail delivery reasons",
+          "Products",
+          "Priorities",
+          "Delivery types",
+          "Invoice settings",
+          "Import settings",
+          // The four AI settings, folded together.
+          { label: "AI settings", icon: "camera", items: ["Scan usage", "CN scan", "AI import", "AI address reading"] },
+        ],
       },
       { label: "Hub", icon: "pin", items: ["Address", "Hubs & zones"] },
       {

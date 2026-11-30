@@ -82,9 +82,9 @@ export async function loginAs(subject: { merchantId?: string; riderId?: string; 
         }
       : { id: "member", type: "static", label: "Account", value: label(usable[0]) },
     { id: "reason", label: "Reason (recorded in the audit log)", type: "textarea", maxLength: 300, rows: 2, full: true, placeholder: "e.g. Ticket TK-1042: merchant can't see yesterday's pickups" },
-    { id: "minutes", label: "Duration (minutes, 5–60)", type: "number", required: true, value: "15", min: 5, max: 60, step: 1 },
+    { id: "minutes", label: "Duration (minutes, 5–60)", type: "number", required: true, value: "30", min: 5, max: 60, step: 1 },
     full
-      ? { id: "access", label: "Access", type: "select", required: true, value: "ro", options: [{ value: "ro", label: "Read-only (recommended)" }, { value: "full", label: "Full access (changes allowed)" }] }
+      ? { id: "access", label: "Access", type: "select", required: true, value: "full", options: [{ value: "full", label: "Full access (changes allowed)" }, { value: "ro", label: "Read-only" }] }
       : { id: "access", label: "Access", type: "static", value: "Read-only: you can look, nothing can be changed." },
     ...(full
       ? ([
@@ -109,8 +109,7 @@ export async function loginAs(subject: { merchantId?: string; riderId?: string; 
     validate: {
       minutes: v => (!/^\d+$/.test(v) || Number(v) < 5 || Number(v) > 60 ? "Choose 5 to 60 minutes" : ""),
     },
-    review: v => (v.access === "full" ? [["Account", label(pick(v.member))], ["Access", "Full access: changes allowed"], ["Duration", `${v.minutes} minutes`], ["Reason", v.reason.trim() || "—"]] : null),
-    confirm: "Open with full access",
+    // No second step: "Open in a new tab" opens the account (full access is the default for those allowed it).
     onSubmit: async v => {
       const target = pick(v.member);
       const readOnly = v.access !== "full";

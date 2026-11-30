@@ -47,12 +47,15 @@ interface Stats {
   range?: Range;
 }
 
-/** The status tiles: how many parcels are at each stage now; a click opens All requests on that status. */
-const STAGES: [string, string, string][] = [
-  ["PICKED_UP", "Picked up", "var(--warn)"],
-  ["IN_TRANSIT", "In transit", "var(--info)"],
-  ["OUT_FOR_DELIVERY", "Out for delivery", "var(--violet)"],
-  ["DELIVERED", "Delivered", "var(--good)"],
+/**
+ * The second row of cards: how many parcels are at each stage right now (the first row already has Delivered and
+ * Needs attention, so they aren't repeated); a click opens All requests on that status.
+ */
+const STAGES: [string, string, IconName][] = [
+  ["PICKED_UP", "Picked up", "box"],
+  ["AT_HUB", "At hub", "pin"],
+  ["IN_TRANSIT", "In transit", "truck"],
+  ["OUT_FOR_DELIVERY", "Out for delivery", "users"],
 ];
 const pct = (n: number | null | undefined) => (n == null ? "—" : `${Number(n).toFixed(1)}%`);
 function trend(now: number, before: number | undefined) {
@@ -127,15 +130,17 @@ export default function Overview() {
           onClick={() => navigate(pathOf("All requests", m.doc))}
         />
       </div>
-      <div className="status-strip" aria-label="Parcels by status now">
-        {STAGES.map(([code, label, color]) => (
-          <button key={code} type="button" className="status-tile" onClick={() => navigate(`${pathOf("All requests", m.doc)}?status=${encodeURIComponent(label)}`)} title={`Show the ${doc ? "requests" : "orders"} that are ${label.toLowerCase()}`}>
-            <span className="status-tile-label">
-              <i style={{ background: color }} />
-              {label}
-            </span>
-            <strong>{st ? num(st.parcels.byStatus?.[code] ?? 0) : "–"}</strong>
-          </button>
+      <div className="metrics">
+        {STAGES.map(([code, label, icon]) => (
+          <Metric
+            key={code}
+            label={label}
+            value={st ? num(st.parcels.byStatus?.[code] ?? 0) : "0"}
+            icon={icon}
+            foot="now"
+            note="view list →"
+            onClick={() => navigate(`${pathOf("All requests", m.doc)}?status=${encodeURIComponent(label)}`)}
+          />
         ))}
       </div>
       <div className="content-grid">

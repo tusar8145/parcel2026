@@ -1080,7 +1080,7 @@ function Support() {
   return (
     <Panel
       title="Support access"
-      subtitle={`View the platform as a merchant, rider or customer to help them. Read-only unless you choose full access; passwords and two-step verification can never be changed; every request is recorded; super admin and staff accounts can't be opened. Sessions started with "Log in as" from Courier Operations (including by operations managers, read-only) are listed here too.`}
+      subtitle={`View the platform as a merchant or customer to help them (riders use only the Rider app). Read-only unless you choose full access; passwords and two-step verification can never be changed; every request is recorded; super admin and staff accounts can't be opened. Sessions started with "Log in as" from Courier Operations (including by operations managers, read-only) are listed here too.`}
     >
       <form className="panel-body form-grid" onSubmit={e => void submit(e)} noValidate>
         <div className="field">

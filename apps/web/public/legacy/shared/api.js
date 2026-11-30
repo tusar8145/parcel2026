@@ -21,7 +21,6 @@
   /** Which roles may open each panel. */
   const PANEL_ROLES = {
     "courier-operation": ["SUPER_ADMIN", "OPS_MANAGER", "HUB_OPERATOR", "FINANCE", "SUPPORT_AGENT"],
-    rider: ["RIDER"],
     "ecommerce-merchant": ["MERCHANT_OWNER", "MERCHANT_STAFF", "SUPER_ADMIN"],
     "banking-merchant": ["MERCHANT_OWNER", "MERCHANT_STAFF", "SUPER_ADMIN"],
     "super-admin": ["SUPER_ADMIN"],
@@ -814,16 +813,8 @@
   /** Runs before the page scripts. Resolves once the page may start. */
   async function boot() {
     const app = state.app;
-    let user = await refresh();
+    const user = await refresh();
     if (supportAccess && user) supportBanner(user);
-    // Rider app without a connection: open with the last signed-in rider (legacy/rider/offline.js).
-    if (!user && state.networkDown && app === "rider" && window.DFOffline) {
-      user = await window.DFOffline.restoreSession().catch(() => null);
-      if (user) {
-        state.user = user;
-        state.offlineSession = true;
-      }
-    } else if (user && app === "rider" && !supportAccess) void window.DFOffline?.saveSession(user);
     const required = PANEL_ROLES[app];
     if (required && !auth.hasRole(...required)) {
       goToLogin();

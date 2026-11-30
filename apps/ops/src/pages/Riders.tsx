@@ -2,7 +2,7 @@
  * Riders (03.js Riders & fleet, bridge-pages.js rider report, bridge-network.js Add rider, bridge-shifts.js,
  * bridge-rider-kyc.js, bridge-login-as.js):
  *   Riders               rider pickup & status report for pickup dates (GET /ops/rider-report), run sheets (PDF),
- *                        assigned shipment list, CSV export, Log in as (riders are added in the super admin panel)
+ *                        assigned shipment list, CSV export (riders are added in the super admin panel)
  *   Shifts & attendance  today's roster, recurring shift schedules, attendance report (CSV), recent check-ins with
  *                        corrections (GET/POST/PATCH /shifts/…)
  *   Verification         rider KYC documents: approve / reject each, then approve the rider or ask for changes
@@ -21,7 +21,6 @@ import { Button, Empty, Loading, Metric, PageHeading, Panel, Pill } from "@panel
 import { confirm, openCustom, openForm, prompt } from "@panel/ui/dialogs";
 import { toast, toastError } from "@panel/ui/toast";
 import ViewTabs from "@/app/ViewTabs";
-import { loginAs } from "@/features/support/loginAs";
 import { openDocument } from "@/features/parcels/actions";
 
 const VEHICLE: Record<string, string> = { MOTORBIKE: "Motorcycle", BICYCLE: "Bicycle", VAN: "Van", ON_FOOT: "On foot" };
@@ -66,7 +65,6 @@ interface ReportRider {
 const statusLabel = (r: ReportRider) => (!r.active ? "Inactive" : r.status === "ONLINE" ? (r.openDeliveries ? "On route" : "Available") : r.status === "ON_BREAK" ? "On break" : "Off shift");
 
 function RiderList({ tabs }: { tabs: React.ReactNode }) {
-  const ops = useOps();
   const [, setParams] = useSearchParams();
   // The parcel drawer (?parcel=, ParcelDrawer.tsx) opens over the page.
   const openParcel = (code: string) => setParams(p => (p.set("parcel", code), p));
@@ -194,11 +192,6 @@ function RiderList({ tabs }: { tabs: React.ReactNode }) {
                           <Button size="sm" icon="print" onClick={() => runSheet(r.code)} title="Today's assigned deliveries and pickups for this rider, in route order, with COD and signature lines">
                             Run sheet (PDF)
                           </Button>
-                          {ops.can("loginAs") ? (
-                            <Button size="sm" onClick={() => void loginAs({ riderId: r.id, name: `${r.code} · ${r.name}` }, { loginAs: ops.can("loginAs"), loginAsFull: ops.can("loginAsFull") })} title="Open this account in a new tab (support access: reason, time limit, recorded)">
-                              Log in as
-                            </Button>
-                          ) : null}
                         </div>
                       </td>
                     </tr>

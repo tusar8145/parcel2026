@@ -483,7 +483,7 @@ class _Task extends StatelessWidget {
         leading: Icon(icon, color: color),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(text),
-        trailing: const Icon(Icons.qr_code_scanner, color: Color(0xFF98A2B3)),
+        trailing: const Icon(Icons.qr_code_scanner, color: Color(0xFFA89A8C)),
         onTap: onTap,
       ),
     );

@@ -51,7 +51,7 @@ async function start(body: Record<string, unknown>, tab: Window | null, panel?: 
 
 /** subject: a merchant ({ merchantId }) or a rider ({ riderId }), with the name shown in the dialog. */
 export async function loginAs(subject: { merchantId?: string; riderId?: string; name: string }, can: { loginAs: boolean; loginAsFull: boolean }) {
-  if (!can.loginAs) return toast("Your account can't log in as merchants or riders.", "bad");
+  if (!can.loginAs) return toast("Your account can't log in as merchants.", "bad");
   const query = subject.merchantId ? `merchantId=${subject.merchantId}` : `riderId=${subject.riderId}`;
   let candidates: { items: Target[]; fullAccess?: boolean };
   try {

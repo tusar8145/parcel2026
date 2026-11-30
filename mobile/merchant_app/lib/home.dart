@@ -254,7 +254,7 @@ class _QuickCreate extends StatelessWidget {
                       Session.isDocument ? 'Book a consignment' : 'Create an order',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
                     ),
-                    const Text("Paste the customer's message and we fill the form", style: TextStyle(color: Color(0xFFDDE5FF), fontSize: 12.5)),
+                    const Text("Paste the customer's message and we fill the form", style: TextStyle(color: Color(0xFFFBD9BF), fontSize: 12.5)),
                   ],
                 ),
               ),

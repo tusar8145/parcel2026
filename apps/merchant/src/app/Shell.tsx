@@ -2,7 +2,7 @@
  * The frame of every page: the menu (Workspace / Manage / Support, with the classic panel's counts), the workspace
  * card (members of several merchants switch here), the top bar (search, notifications) and the signed-in person.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { toast, toastError } from "@panel/ui/toast";
 import { useMerchant } from "@/lib/merchant";
 import { GROUP_LABEL, labelOf, legacyPath, PAGES, slugOf } from "./nav";
 import { GlobalSearch } from "@/features/parcels/GlobalSearch";
+import "./sidebar.css";
 
 export default function Shell({ children, crumb }: { children: ReactNode; crumb: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -73,6 +74,25 @@ function Sidebar() {
     const t = setTimeout(() => nav.current?.querySelector<HTMLElement>(".nav-item.active")?.scrollIntoView({ block: "nearest" }), 50);
     return () => clearTimeout(t);
   }, [pathname]);
+  // The selected item's box: one highlight that slides from the old item to the new one (sidebar.css .nav-indicator), as in
+  // Courier Operations and super admin.
+  const track = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ top: number; left: number; width: number; height: number; shown: boolean; ready: boolean }>({ top: 0, left: 0, width: 0, height: 0, shown: false, ready: false });
+  useLayoutEffect(() => {
+    const host = track.current;
+    if (!host) return;
+    const place = () => {
+      const el = host.querySelector<HTMLElement>('.nav-item[aria-current="page"]');
+      if (!el) return setBox(b => ({ ...b, shown: false }));
+      const h = host.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      setBox(b => ({ top: r.top - h.top, left: r.left - h.left, width: r.width, height: r.height, shown: true, ready: b.shown || b.ready }));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [pathname]);
   const signOut = async () => {
     if (await confirm({ title: "Sign out?", message: `Sign out ${user?.name ?? "this account"} on this device?`, ok: "Sign out" })) await logout();
   };
@@ -88,7 +108,7 @@ function Sidebar() {
   };
   const groups = (["workspace", "manage", "help"] as const).map(g => ({ g, pages: PAGES.filter(p => p.group === g) }));
   return (
-    <aside className="sidebar" aria-label="Main menu">
+    <aside className="sidebar merchant-sidebar" aria-label="Main menu">
       <div className="brand">
         <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Delivery Fast" width={528} height={100} />
         <small>{m.panel.typeLabel}</small>
@@ -104,6 +124,8 @@ function Sidebar() {
         </span>
       </button>
       <nav className="nav" ref={nav}>
+        <div className="nav-track" ref={track}>
+        <div className={`nav-indicator${box.shown ? " shown" : ""}${box.ready ? " ready" : ""}`} aria-hidden="true" style={{ transform: `translate(${box.left}px, ${box.top}px)`, width: box.width, height: box.height }} />
         {groups.map(({ g, pages }) => (
           <div className="nav-group" key={g}>
             <div className="nav-label">{GROUP_LABEL[g]}</div>
@@ -123,6 +145,7 @@ function Sidebar() {
             })}
           </div>
         ))}
+        </div>
         <div className="nav-extras">
           <a className="app-card" href="/apps" target="_blank" rel="noopener" title="Download the Android apps">
             <span className="app-card-icon" aria-hidden="true">

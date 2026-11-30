@@ -7,6 +7,13 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.63.0 — 2026-11-30
+- Riders sign in only in the Delivery Fast Rider app: the website, the Merchant app and the Operations app tell them "Riders sign in with the Delivery Fast Rider app." A rider still signed in on the website is signed out. People who are also staff or a merchant still sign in on the web, to that panel.
+- The rider web pages are gone: their old address opens the app download page, and an approved rider applicant is sent there too.
+- "Log in as" no longer opens riders (Courier Operations › Riders, super admin): there is no rider web page to open.
+- Merchant panel (E-commerce and Banking & Financial): the same look as Courier Operations and super admin: the orange menu with the landscape and a light box on the open page, flat rounded buttons, white fields, white tables, square status labels, and Inter lettering in the same sizes. Every page, button and count is where it was.
+- Merchant, Rider and Operations apps (Merchant 1.5.0, Rider 1.10.0, Operations 1.11.0): the same orange colours and Inter lettering as the web panels, square status labels (parcels on the move in blue), and new icons: a shop, a map pin with a parcel, and a warehouse, white on orange. On the phone they are named DFL Merchant, DFL Rider and DFL Operations.
+
 ## 1.62.0 — 2026-11-29
 - Courier Operations and super admin: a new look in warm orange on cream: the menu with a landscape and a light box on the open page; flat rounded buttons (orange for the main one, light brown for the others); white fields that turn orange while you type; filters as tinted buttons; white tables with quiet lines; square status labels in capitals (each status colour means the same as before); tabs with a line under the open one. Every page, button and count is where it was; the merchant panel is as before.
 - Courier Operations and super admin: the lettering is Inter, in the same sizes as before.

@@ -5,19 +5,35 @@ import 'branding.dart';
 import 'update.dart';
 import 'widgets.dart';
 
-/// The app's look: brand colours, white app bars, outlined inputs (both apps).
+/// The app's look, as the web panels: orange, cream page, white app bars, Inter, 8px buttons and fields (every app).
 ThemeData dfTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: brand, primary: brand, surface: Colors.white);
+  final scheme = ColorScheme.fromSeed(seedColor: brand, primary: brand, onPrimary: Colors.white, secondary: brandDark, surface: Colors.white, onSurface: ink, error: bad);
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
+  const label = TextStyle(fontWeight: FontWeight.w700);
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
+    // Inter (fonts/, OFL): the panels' font.
+    fontFamily: 'packages/df_core/Inter',
     scaffoldBackgroundColor: page,
+    dividerColor: line,
     appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: ink, surfaceTintColor: Colors.white, elevation: 0, scrolledUnderElevation: 1),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: brand, foregroundColor: Colors.white, shape: shape, textStyle: label)),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: brand, foregroundColor: Colors.white, elevation: 0, shape: shape, textStyle: label)),
+    // Secondary buttons: the panels' faint brown "subtle" button.
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: ink, backgroundColor: const Color(0x125A3719), side: BorderSide.none, shape: shape, textStyle: label)),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: brandDark, shape: shape, textStyle: label)),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: brand, foregroundColor: Colors.white),
+    chipTheme: ChipThemeData(shape: shape, side: const BorderSide(color: line)),
     inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFD0D5DD)),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0x3B000000)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: brand, width: 2),
       ),
       filled: true,
       fillColor: Colors.white,
@@ -327,7 +343,7 @@ class BrandMark extends StatelessWidget {
                   style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: ink, letterSpacing: -0.6),
                   children: [
                     if (words.length > 1) TextSpan(text: '${words.sublist(0, words.length - 1).join(' ')} '),
-                    TextSpan(text: words.isEmpty ? AppConfig.appName.toLowerCase() : words.last, style: const TextStyle(color: Color(0xFFF2B705))),
+                    TextSpan(text: words.isEmpty ? AppConfig.appName.toLowerCase() : words.last, style: const TextStyle(color: Color(0xFFE8711C))),
                   ],
                 ),
               ),

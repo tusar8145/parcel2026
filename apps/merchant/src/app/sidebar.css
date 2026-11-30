@@ -1,0 +1,49 @@
+/* Merchant menu (copied from the super admin menu, apps/admin/src/app/sidebar.css): smooth hover, sub-menus that slide open, one box that slides to the open page (colours: theme.css). */
+.merchant-sidebar .nav-item { position: relative; transition: color 0.22s ease, transform 0.22s ease; }
+.merchant-sidebar .nav-item svg { transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+/* Hover: no box; the item nudges right and its icon grows. */
+.merchant-sidebar .nav-item:hover { background: transparent; transform: translateX(3px); box-shadow: none; }
+.merchant-sidebar .nav-item:hover svg { transform: scale(1.12); }
+.merchant-sidebar .nav-item[aria-current="page"],
+.merchant-sidebar .nav-item[aria-current="page"]:hover { background: transparent; box-shadow: none; transform: none; }
+.merchant-sidebar .nav-item[aria-current="page"] svg { transform: none; }
+
+/* Sub-menus slide open and closed. */
+.merchant-sidebar .nav-sub-wrap.open > .nav-sub-items .nav-item { animation: df-nav-fade 0.3s ease both; }
+.merchant-sidebar .nav-sub-wrap.open > .nav-sub-items .nav-item:nth-child(2) { animation-delay: 0.03s; }
+.merchant-sidebar .nav-sub-wrap.open > .nav-sub-items .nav-item:nth-child(3) { animation-delay: 0.06s; }
+.merchant-sidebar .nav-sub-wrap.open > .nav-sub-items .nav-item:nth-child(4) { animation-delay: 0.09s; }
+.merchant-sidebar .nav-sub-wrap.open > .nav-sub-items .nav-item:nth-child(n + 5) { animation-delay: 0.12s; }
+@keyframes df-nav-fade {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* One highlight box that slides to the selected item. */
+.merchant-sidebar .nav-track { position: relative; }
+.merchant-sidebar .nav-track > .nav-group,
+.merchant-sidebar .nav-track .nav-item { position: relative; z-index: 1; }
+.merchant-sidebar .nav-indicator { position: absolute; top: 0; left: 0; z-index: 0; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.merchant-sidebar .nav-indicator.shown { opacity: 1; }
+.merchant-sidebar .nav-indicator.ready { transition: transform 0.2s cubic-bezier(0.65, 0, 0.25, 1), width 0.2s cubic-bezier(0.65, 0, 0.25, 1), height 0.2s cubic-bezier(0.65, 0, 0.25, 1), opacity 0.2s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .merchant-sidebar .nav-item,
+  .merchant-sidebar .nav-item svg,
+  .merchant-sidebar .nav-indicator.ready { transition: none; }
+  .merchant-sidebar .nav-sub-wrap.open > .nav-sub-items .nav-item { animation: none; }
+  .merchant-sidebar .nav-item:hover,
+  .merchant-sidebar .nav-item:hover svg { transform: none; }
+}
+
+/* The signed-in person at the menu's foot, on the orange menu (as super admin's foot). */
+.df-skin .merchant-sidebar .sidebar-foot { position: relative; z-index: 2; border-top-color: var(--side-line); background: var(--o-dark, #c2560d); color: #fff; }
+.df-skin .merchant-sidebar .sidebar-foot .profile { min-width: 0; }
+.df-skin .merchant-sidebar .sidebar-foot .profile-button { flex: 1; min-width: 0; }
+.df-skin .merchant-sidebar .sidebar-foot .profile-meta { min-width: 0; }
+.df-skin .merchant-sidebar .sidebar-foot .profile-meta strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.df-skin .merchant-sidebar .sidebar-foot .button { flex: none; }
+.df-skin .merchant-sidebar .sidebar-foot :is(.profile-meta strong, .profile-meta small, .button) { color: #fff; }
+.df-skin .merchant-sidebar .sidebar-foot .profile-meta small { opacity: .85; }
+.df-skin .merchant-sidebar .sidebar-foot .avatar { background: #fff; color: var(--primary); }
+.df-skin .merchant-sidebar .sidebar-foot .button:hover { background: rgb(255 255 255 / 16%); }

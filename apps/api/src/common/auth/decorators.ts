@@ -43,9 +43,12 @@ export interface RequestMeta {
   ip: string;
   userAgent?: string;
   requestId: string;
+  /** The Android app sending the request (x-app: rider, merchant, operations); absent on the web. */
+  app?: string;
 }
 
 export const ReqMeta = createParamDecorator((_: unknown, ctx: ExecutionContext): RequestMeta => {
   const req = ctx.switchToHttp().getRequest();
-  return { ip: req.ip, userAgent: req.headers["user-agent"]?.slice(0, 300), requestId: String(req.id) };
+  const app = req.headers["x-app"];
+  return { ip: req.ip, userAgent: req.headers["user-agent"]?.slice(0, 300), requestId: String(req.id), ...(typeof app === "string" && app ? { app: app.toLowerCase().slice(0, 40) } : {}) };
 });

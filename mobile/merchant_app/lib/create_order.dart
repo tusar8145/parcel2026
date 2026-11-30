@@ -385,7 +385,7 @@ class _OrderFormState extends State<OrderForm> {
       children: [
         Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF475467)),
+          style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF5F5248)),
         ),
         const SizedBox(height: 6),
         Wrap(
@@ -782,9 +782,9 @@ class _PasteMessageBoxState extends State<PasteMessageBox> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F9FF),
+        color: const Color(0xFFFFF8F2),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFB9C7E6)),
+        border: Border.all(color: const Color(0xFFE6CDB6)),
       ),
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -805,7 +805,7 @@ class _PasteMessageBoxState extends State<PasteMessageBox> {
                         style: TextStyle(fontWeight: FontWeight.w800, color: ink),
                       ),
                       SizedBox(height: 2),
-                      Text('Optional · we fill the name, phone, address and amount from it (English or বাংলা)', style: TextStyle(fontSize: 12.5, color: Color(0xFF5D6B80))),
+                      Text('Optional · we fill the name, phone, address and amount from it (English or বাংলা)', style: TextStyle(fontSize: 12.5, color: Color(0xFF6B5E52))),
                     ],
                   ),
                 ),

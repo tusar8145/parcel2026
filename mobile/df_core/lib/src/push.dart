@@ -98,7 +98,7 @@ class Push {
               if ((n.body ?? '').isNotEmpty) Text(n.body!, maxLines: 3, overflow: TextOverflow.ellipsis),
             ],
           ),
-          action: onOpen == null ? null : SnackBarAction(label: 'Open', textColor: const Color(0xFFF2B705), onPressed: () => onOpen?.call(m.data)),
+          action: onOpen == null ? null : SnackBarAction(label: 'Open', textColor: const Color(0xFFF39A3D), onPressed: () => onOpen?.call(m.data)),
         ),
       );
   }
@@ -256,7 +256,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
               final unread = n['readAt'] == null;
               final type = '${n['type']}';
               return Material(
-                color: unread ? const Color(0xFFF0F4FF) : Colors.white,
+                color: unread ? const Color(0xFFFDEEE2) : Colors.white,
                 child: ListTile(
                   onTap: () => _open(n),
                   leading: CircleAvatar(

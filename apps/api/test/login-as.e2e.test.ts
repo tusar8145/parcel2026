@@ -70,15 +70,14 @@ describe("log in as (operations managers and super admins)", () => {
     const outsider = await userWithRoles(ctx, [{ role: "CUSTOMER" }], "Outsider");
     expect((await start(ops.token, { merchantId: merchant.id, userId: outsider.user.id })).body.error.code).toBe("NOT_A_MEMBER");
 
-    // A rider.
+    // A rider: never (riders use only the Rider app, so there is no web page to open).
     const h = await hub(ctx);
     const rider = await riderUser(ctx, "R-7001", h.id);
     const riderTargets = await ctx.api("GET", `/admin/impersonations/targets?riderId=${rider.rider.id}`, { token: ops.token });
-    expect(riderTargets.body.items).toEqual([expect.objectContaining({ userId: rider.user.id, panel: "/rider", allowed: true })]);
+    expect(riderTargets.body.items).toEqual([expect.objectContaining({ userId: rider.user.id, allowed: false })]);
     const asRider = await start(ops.token, { riderId: rider.rider.id, minutes: 5 });
-    expect(asRider.status, JSON.stringify(asRider.body)).toBe(201);
-    expect(asRider.body).toMatchObject({ expiresIn: 300, impersonation: { readOnly: true }, user: { panel: "/rider" } });
-    expect((await ctx.api("GET", "/rider/earnings", { token: asRider.body.accessToken })).status).not.toBe(403);
+    expect(asRider.status).toBe(403);
+    expect(asRider.body.error.code).toBe("IMPERSONATE_RIDER");
 
     // Audit: the start (under the manager, marked as "Log in as") and every request with the impersonation id.
     const startedEntries = await auditOf("impersonation.start");
@@ -167,14 +166,13 @@ describe("log in as (operations managers and super admins)", () => {
     const blocked = (await auditOf("impersonation.request")).find(a => (a.data as { path: string }).path === "/api/v1/parcels");
     expect(blocked?.data).toMatchObject({ impersonationId: started.body.impersonation.id, method: "POST", blocked: true });
 
-    // Even full access (super admin) never records the admin's device location as the rider's.
+    // Not even full access (super admin) opens a rider: riders use only the Rider app.
     const h = await hub(ctx);
     const rider = await riderUser(ctx, "R-7002", h.id);
     const admin = await userWithRoles(ctx, [{ role: "SUPER_ADMIN" }], "Alex Admin");
     const asRider = await start(admin.token, { riderId: rider.rider.id, readOnly: false, notifyUser: false });
-    expect(asRider.status, JSON.stringify(asRider.body)).toBe(201);
-    const gps = await ctx.api("POST", "/rider/location", { token: asRider.body.accessToken, body: { lat: 23.78, lng: 90.41 } });
-    expect(gps.status).toBe(403);
+    expect(asRider.status).toBe(403);
+    expect(asRider.body.error.code).toBe("IMPERSONATE_RIDER");
   });
 
   it("expires on its own: the token stops working after the chosen minutes", async () => {

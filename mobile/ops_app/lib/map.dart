@@ -104,7 +104,7 @@ class _MapPageState extends State<MapPage> {
   }
 
   Color _color(Map<String, dynamic> r) {
-    if (r['stale'] == true) return const Color(0xFF98A2B3);
+    if (r['stale'] == true) return const Color(0xFFA89A8C);
     return r['status'] == 'ON_BREAK' ? warn : good;
   }
 
@@ -200,7 +200,7 @@ class _MapPageState extends State<MapPage> {
                     child: GestureDetector(
                       onTap: () => _vehicleSheet(v),
                       child: CircleAvatar(
-                        backgroundColor: v['stale'] == true ? const Color(0xFF98A2B3) : brand,
+                        backgroundColor: v['stale'] == true ? const Color(0xFFA89A8C) : brand,
                         child: const Icon(Icons.local_shipping, color: Colors.white, size: 20),
                       ),
                     ),

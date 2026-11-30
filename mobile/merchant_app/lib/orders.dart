@@ -539,7 +539,7 @@ class _TimelineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = first ? statusColor(event['status'] as String?) : const Color(0xFF98A2B3);
+    final c = first ? statusColor(event['status'] as String?) : const Color(0xFFA89A8C);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -567,11 +567,11 @@ class _TimelineRow extends StatelessWidget {
                 children: [
                   Text(
                     '${event['title'] ?? humanize(event['status'] as String?)}',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: first ? ink : const Color(0xFF475467)),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: first ? ink : const Color(0xFF5F5248)),
                   ),
                   if (event['description'] != null) Text('${event['description']}', style: const TextStyle(color: muted, fontSize: 13)),
                   const SizedBox(height: 2),
-                  Text([dateTimeText(event['at']), if (event['location'] != null) '${event['location']}'].join(' · '), style: const TextStyle(color: Color(0xFF98A2B3), fontSize: 12)),
+                  Text([dateTimeText(event['at']), if (event['location'] != null) '${event['location']}'].join(' · '), style: const TextStyle(color: Color(0xFFA89A8C), fontSize: 12)),
                 ],
               ),
             ),

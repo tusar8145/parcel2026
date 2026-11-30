@@ -19,6 +19,14 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
+/** Roles that open nothing on the web by themselves (a rider who is also a customer is still only a rider). */
+const NO_WEB_PANEL: readonly Role[] = ["RIDER", "CUSTOMER", "APPLICANT"];
+/**
+ * A rider with no staff, merchant or franchise role: signs in only in the Rider app (x-app: rider), never on the web
+ * or in another app.
+ */
+export const riderAppOnly = (roles: readonly Role[]) => roles.includes("RIDER") && roles.every(r => NO_WEB_PANEL.includes(r));
+
 export const PERMISSIONS = [
   // parcels
   "parcel:create",
@@ -162,9 +170,9 @@ export const PANEL_FOR_ROLE: [Role, string][] = [
   ["FINANCE", "/ops"],
   ["SUPPORT_AGENT", "/ops"],
   ["FRANCHISE", "/franchise"],
-  ["RIDER", "/rider"],
   ["MERCHANT_OWNER", "/merchant"],
   ["MERCHANT_STAFF", "/merchant"],
+  ["RIDER", "/rider"],
   ["APPLICANT", "/application"],
   ["CUSTOMER", "/account"],
 ];

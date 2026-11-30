@@ -164,11 +164,11 @@ export default function Overview() {
           <div className="dispatch-list">
             {(
               [
-                ["#1d5fd0", "In transit", st?.parcels.inTransit],
-                ["#0b7a3b", "Delivered", st?.today.delivered],
-                ["#d4a13b", "Pickup scheduled", st?.parcels.awaitingPickup],
-                ["#c02f2f", doc ? "Signature / delivery issue" : "Delivery issue", st?.parcels.needsAttention],
-                ["#7c5cc4", "Awaiting drop-off", st?.parcels.awaitingDropOff ?? 0],
+                ["var(--info)", "In transit", st?.parcels.inTransit],
+                ["var(--good)", "Delivered", st?.today.delivered],
+                ["var(--warn)", "Pickup scheduled", st?.parcels.awaitingPickup],
+                ["var(--bad)", doc ? "Signature / delivery issue" : "Delivery issue", st?.parcels.needsAttention],
+                ["var(--violet)", "Awaiting drop-off", st?.parcels.awaitingDropOff ?? 0],
               ] as [string, string, number | undefined][]
             ).map(([color, label, n]) => (
               <div className="dispatch-row" key={label}>
@@ -322,7 +322,7 @@ function Chart({ series }: { series: Series }) {
             </text>
           </g>
         ))}
-        <path d={path(series.previous)} fill="none" stroke="#c5cdd8" strokeWidth="2" strokeDasharray="5 4" />
+        <path d={path(series.previous)} fill="none" stroke="#d9cfc4" strokeWidth="2" strokeDasharray="5 4" />
         <path d={path(series.current)} fill="none" stroke="var(--primary)" strokeWidth="2.5" />
         {series.labels.map((l, i) =>
           i % step === 0 || i === n - 1 ? (
@@ -337,7 +337,7 @@ function Chart({ series }: { series: Series }) {
           <i style={{ width: 14, height: 3, background: "var(--primary)", display: "inline-block" }} /> This period
         </span>
         <span className="row" style={{ gap: 6 }}>
-          <i style={{ width: 14, height: 3, background: "#c5cdd8", display: "inline-block" }} /> Previous period
+          <i style={{ width: 14, height: 3, background: "#d9cfc4", display: "inline-block" }} /> Previous period
         </span>
       </div>
     </div>

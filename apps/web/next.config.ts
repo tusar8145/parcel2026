@@ -5,7 +5,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
-const pages = ["rider", "franchise", "application"];
+const pages = ["franchise", "application"];
 
 // The API runs separately (apps/api). Proxying it under /api keeps the browser on one
 // origin, so the refresh-token cookie is first-party and no CORS is needed.
@@ -114,6 +114,9 @@ export default function nextConfig(phase: string): NextConfig {
     async redirects() {
       return [
         { source: "/website.html", destination: "/", permanent: true },
+        // Riders work only in the Rider app (1.63.0): the rider web app's addresses open the app download page.
+        { source: "/rider", destination: "/apps", permanent: false },
+        { source: "/rider.html", destination: "/apps", permanent: false },
         ...pages.map(page => ({ source: `/${page}.html`, destination: `/${page}`, permanent: true })),
       ];
     },

@@ -149,7 +149,7 @@ class ProfilePage extends StatelessWidget {
               Text(
                 '${[Branding.name, AppConfig.appName].where((s) => s.isNotEmpty).join(' ')} ${AppConfig.version} · ${Uri.parse(apiBase).host}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF98A2B3), fontSize: 12),
+                style: const TextStyle(color: Color(0xFFA89A8C), fontSize: 12),
               ),
             ],
           ),

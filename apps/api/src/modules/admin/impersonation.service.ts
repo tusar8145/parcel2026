@@ -5,7 +5,7 @@ import { AuditService } from "../../common/audit.service";
 import { TokenService } from "../../common/auth/token.service";
 import { AppError, forbidden, notFound } from "../../common/errors";
 import { pageArgs, pageQuerySchema, toPage } from "../../common/pagination";
-import type { Role } from "@delivery-fast/shared";
+import { riderAppOnly, type Role } from "@delivery-fast/shared";
 import type { RoleGrant, UserActor } from "../../common/auth/actor";
 import type { RequestMeta } from "../../common/auth/decorators";
 import { NotifyService } from "../notifications/notify.service";
@@ -36,8 +36,8 @@ export const listImpersonationsQuerySchema = pageQuerySchema.extend({
 
 /** Staff accounts can't be opened by anyone (super admins have their own error code). */
 const STAFF_ROLES: readonly Role[] = ["SUPER_ADMIN", "OPS_MANAGER", "HUB_OPERATOR", "FINANCE", "SUPPORT_AGENT"];
-/** What "Log in as" (user:login-as, operations managers) may open: merchant members and riders, read-only. */
-const LOGIN_AS_ROLES: readonly Role[] = ["MERCHANT_OWNER", "MERCHANT_STAFF", "RIDER"];
+/** What "Log in as" (user:login-as, operations managers) may open: merchant members, read-only. Riders use only the Rider app. */
+const LOGIN_AS_ROLES: readonly Role[] = ["MERCHANT_OWNER", "MERCHANT_STAFF"];
 const ROLE_LABEL: Partial<Record<Role, string>> = {
   MERCHANT_OWNER: "Owner",
   MERCHANT_STAFF: "Staff",
@@ -62,8 +62,9 @@ export function impersonationRights(actor: UserActor) {
 function refusal(roles: readonly Role[], status: string, full: boolean): AppError | null {
   if (roles.includes("SUPER_ADMIN")) return new AppError("IMPERSONATE_SUPER_ADMIN", "Super admin accounts can't be opened with support access", HttpStatus.FORBIDDEN);
   if (roles.some(r => STAFF_ROLES.includes(r))) return new AppError("IMPERSONATE_STAFF", "Staff accounts can't be opened with support access", HttpStatus.FORBIDDEN);
+  if (riderAppOnly(roles)) return new AppError("IMPERSONATE_RIDER", "Riders use only the Rider app: their account can't be opened on the web", HttpStatus.FORBIDDEN);
   if (!full && !roles.some(r => LOGIN_AS_ROLES.includes(r)))
-    return new AppError("IMPERSONATE_NOT_ALLOWED", "You can only log in as merchant owners, merchant staff and riders", HttpStatus.FORBIDDEN);
+    return new AppError("IMPERSONATE_NOT_ALLOWED", "You can only log in as merchant owners and merchant staff", HttpStatus.FORBIDDEN);
   if (status !== "ACTIVE") return new AppError("USER_INACTIVE", "This account isn't active", HttpStatus.UNPROCESSABLE_ENTITY);
   return null;
 }

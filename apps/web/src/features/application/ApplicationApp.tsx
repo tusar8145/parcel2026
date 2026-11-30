@@ -68,7 +68,7 @@ function hero(app: Application, phone: string) {
     case "APPROVED":
       return app.kind === "FRANCHISE"
         ? { tone: "green", icon: ICON.check, badge: "Approved", title: "Approved: we're setting up your franchise hub", text: `Your franchise application is approved. We'll text ${phone} when your franchise panel is ready, then sign in again to open it.` }
-        : { tone: "green", icon: ICON.check, badge: "Approved", title: "Approved: welcome to Delivery Fast", text: "Opening the rider app…" };
+        : { tone: "green", icon: ICON.check, badge: "Approved", title: "Approved: welcome to Delivery Fast", text: "Riders work in the Delivery Fast Rider app: opening the download page. Sign in there with this phone number and your password." };
     case "REJECTED":
       return { tone: "red", icon: ICON.x, badge: "Not approved", title: "Your application wasn't approved", text: app.decisionNote || "Delivery Fast couldn't approve this application. You can apply again with updated details." };
     case "WITHDRAWN":
@@ -142,7 +142,13 @@ export default function ApplicationApp() {
           .catch(() => null);
         setMessages(ticket ? ticket.messages.filter(m => !m.internal) : []);
       }
-      if (latest?.status === "APPROVED" && latest.kind === "RIDER") await followPanel();
+      // Riders sign in only in the Rider app: sign out here and open the download page.
+      if (latest?.status === "APPROVED" && latest.kind === "RIDER") {
+        await df()
+          .auth.logout()
+          .catch(() => null);
+        location.replace("/apps");
+      }
     } catch (e) {
       setError(df().describe(e));
     }

@@ -426,9 +426,9 @@ class _Bubble extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: mine ? const Color(0xFFE8EEFF) : Colors.white,
+            color: mine ? const Color(0xFFFDEEE2) : Colors.white,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: mine ? const Color(0xFFCCD7FA) : line),
+            border: Border.all(color: mine ? const Color(0xFFF6C9A4) : line),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

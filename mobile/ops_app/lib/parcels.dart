@@ -135,7 +135,7 @@ class ParcelPage extends StatelessWidget {
                                   children: [
                                     Text('${e['title'] ?? humanize('${e['status']}')}', style: const TextStyle(fontWeight: FontWeight.w700)),
                                     if (e['description'] != null) Text('${e['description']}', style: const TextStyle(color: muted, fontSize: 13)),
-                                    Text([dateTimeText(e['at']), if (e['location'] != null) '${e['location']}'].join(' · '), style: const TextStyle(color: Color(0xFF98A2B3), fontSize: 12)),
+                                    Text([dateTimeText(e['at']), if (e['location'] != null) '${e['location']}'].join(' · '), style: const TextStyle(color: Color(0xFFA89A8C), fontSize: 12)),
                                   ],
                                 ),
                               ),

@@ -537,7 +537,7 @@ class _TrackingState extends State<_Tracking> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(padding: const EdgeInsets.only(top: 4), child: Icon(Icons.circle, size: 10, color: latest ? brand : const Color(0xFFD0D5DD))),
+          Padding(padding: const EdgeInsets.only(top: 4), child: Icon(Icons.circle, size: 10, color: latest ? brand : const Color(0xFFD9CFC4))),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -551,7 +551,7 @@ class _TrackingState extends State<_Tracking> {
                 ),
                 if (e['location'] != null || e['description'] != null)
                   Text([e['location'], e['description']].where((x) => x != null && '$x'.isNotEmpty).join(' · '), style: const TextStyle(color: muted, fontSize: 13)),
-                Text([dateTimeText(e['at']), if (e['actor'] != null && '${e['actor']}'.isNotEmpty) '${e['actor']}'].join(' · '), style: const TextStyle(color: Color(0xFF98A2B3), fontSize: 12)),
+                Text([dateTimeText(e['at']), if (e['actor'] != null && '${e['actor']}'.isNotEmpty) '${e['actor']}'].join(' · '), style: const TextStyle(color: Color(0xFFA89A8C), fontSize: 12)),
               ],
             ),
           ),
@@ -569,7 +569,7 @@ class _TrackingState extends State<_Tracking> {
               children: [
                 CircleAvatar(
                   radius: 11,
-                  backgroundColor: i <= lastDone ? (i == steps.length - 1 && at[i] != null ? steps[i].color : brand) : const Color(0xFFEAECF0),
+                  backgroundColor: i <= lastDone ? (i == steps.length - 1 && at[i] != null ? steps[i].color : brand) : const Color(0xFFF3EDE6),
                   child: Text(i <= lastDone ? '✓' : '${i + 1}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: i <= lastDone ? Colors.white : muted)),
                 ),
                 const SizedBox(width: 10),

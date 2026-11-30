@@ -549,7 +549,7 @@ function Statement({ a, stmt, setStmt }: { a: Account; stmt: { from: string; to:
                     {l.description}
                     {l.reference ? <div className="sub">{l.reference}</div> : null}
                   </td>
-                  <td className="num" style={{ color: l.amount < 0 ? "#b42318" : "#067647" }}>
+                  <td className="num" style={{ color: l.amount < 0 ? "var(--bad)" : "var(--good)" }}>
                     {l.amount < 0 ? "−" : "+"}
                     {tk(Math.abs(l.amount))}
                   </td>

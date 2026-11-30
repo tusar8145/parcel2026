@@ -80,7 +80,7 @@ test("rider applicant sets a password in the form, waits on the application page
   await expect(visitor.locator("#apDetails")).toContainText("Read-only");
 
   // The customer area and the panels send the applicant back to the application page.
-  for (const path of ["/account", "/rider"]) {
+  for (const path of ["/account"]) {
     await visitor.goto(path);
     await expect(visitor).toHaveURL(/\/application$/, { timeout: 15_000 });
     await visitor.waitForSelector("#apStatus");
@@ -98,12 +98,12 @@ test("rider applicant sets a password in the form, waits on the application page
   await visitor.click("#apSendReply");
   await expect(visitor.locator("#apMessages")).toContainText(`I can start next week ${id}`);
 
-  // Operations approve it: the page opens the rider app by itself.
+  // Operations approve it: the page signs out and opens the Rider app download page (riders work only in the app).
   const ops = await opsPage(browser);
   const number = (await visitor.locator(".ap-eyebrow").textContent())!.match(/DF-SUP-\d{6}-\d{4}/)![0];
   const [hub] = await sql<{ id: string }>(`SELECT id FROM hubs WHERE type = 'COMPANY' AND active ORDER BY "createdAt" LIMIT 1`);
   await api(ops, `/applications/${number}/status`, { method: "POST", body: { status: "APPROVED", hubId: hub.id } });
-  await expect(visitor).toHaveURL(/\/rider/, { timeout: 30_000 });
+  await expect(visitor).toHaveURL(/\/apps$/, { timeout: 30_000 });
   expect((await sql(`SELECT 1 FROM user_roles r JOIN users u ON u.id = r."userId" WHERE u.phone = $1 AND r.role = 'APPLICANT'`, [`+880${phone.slice(1)}`])).length).toBe(0);
 
   expect(visitor.errors).toEqual([]);

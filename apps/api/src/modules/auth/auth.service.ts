@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
-import { PANEL_FOR_ROLE, type OtpPurpose, type Role } from "@delivery-fast/shared";
+import { PANEL_FOR_ROLE, riderAppOnly, type OtpPurpose, type Role } from "@delivery-fast/shared";
 import type { z } from "zod";
 import type { changePasswordSchema, otpLoginSchema, passwordLoginSchema, resetPasswordSchema, signupSchema } from "@delivery-fast/shared";
 import { PrismaService } from "../../common/prisma.service";
@@ -68,6 +68,12 @@ type UserRecord = NonNullable<Awaited<ReturnType<PrismaService["user"]["findUniq
   rider: { id: string; code: string; hubId: string | null } | null;
   mfa?: { enabledAt: Date | null } | null;
 };
+
+/** Riders (and nothing else) sign in only in the Rider app: not on the website, nor in the Merchant or Operations app. */
+export function assertRiderApp(roles: readonly Role[], meta: Pick<RequestMeta, "app">) {
+  if (riderAppOnly(roles) && meta.app !== "rider")
+    throw new AppError("RIDER_APP_ONLY", "Riders sign in with the Delivery Fast Rider app.", HttpStatus.FORBIDDEN);
+}
 
 /** What the client gets about the signed-in user. */
 export function toUserView(user: Pick<UserRecord, "id" | "name" | "phone" | "email" | "roles" | "rider" | "mfa">) {
@@ -285,6 +291,7 @@ export class AuthService {
 
   private async startSession(user: UserRecord, meta: RequestMeta, verified?: { mfa: "totp" | "recovery"; method: "password" | "otp" }): Promise<SessionResult> {
     if (user.status !== "ACTIVE") throw unauthorized("ACCOUNT_INACTIVE", "This account is suspended. Contact support.");
+    assertRiderApp(user.roles.map(r => r.role), meta);
     await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() } });
     const session = await this.sessions.create(user.id, meta, undefined, verified ? new Date() : null);
     await this.audit.record(

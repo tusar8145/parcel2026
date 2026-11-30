@@ -343,7 +343,7 @@ function Profile({ close }: { close: () => void }) {
                   {p.handover === "HUB_DROP" ? " — bring your parcels here." : ""}
                 </span>
               ) : (
-                <span style={{ color: "#b45309" }}>No hub serves {active.zone} yet. Operations will assign one.</span>
+                <span style={{ color: "var(--warn)" }}>No hub serves {active.zone} yet. Operations will assign one.</span>
               )
             ) : hubQ.isError ? (
               describe(hubQ.error)
@@ -658,7 +658,7 @@ function Kyc({ close }: { close: () => void }) {
       </div>
       <div className="dialog-body">
         {kyc.isError ? <div className="callout bad">{describe(kyc.error)}</div> : null}
-        {k?.status === "REJECTED" && k.rejectionReason ? <p style={{ color: "#b42318", margin: "0 0 10px" }}>Not approved: {k.rejectionReason}. Replace the documents and submit again.</p> : null}
+        {k?.status === "REJECTED" && k.rejectionReason ? <p style={{ color: "var(--bad)", margin: "0 0 10px" }}>Not approved: {k.rejectionReason}. Replace the documents and submit again.</p> : null}
         {k?.status === "PENDING" ? <p className="faint" style={{ margin: "0 0 10px" }}>Your documents are being reviewed. We'll text {String(m.merchant.contactPhone ?? "")} with the result.</p> : null}
         <div className="table-wrap">
           <table className="table">

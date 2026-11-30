@@ -279,7 +279,7 @@ class _Task extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(scan ? Icons.qr_code_scanner : Icons.chevron_right, color: const Color(0xFF98A2B3)),
+              Icon(scan ? Icons.qr_code_scanner : Icons.chevron_right, color: const Color(0xFFA89A8C)),
             ],
           ),
         ),

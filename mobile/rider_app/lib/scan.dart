@@ -357,7 +357,7 @@ class _TaskCard extends StatelessWidget {
                 ),
               ),
               if (count != null && count! > 0) ...[const SizedBox(width: 8), Badge(label: Text('$count'), backgroundColor: color)],
-              const Icon(Icons.qr_code_scanner, color: Color(0xFF98A2B3)),
+              const Icon(Icons.qr_code_scanner, color: Color(0xFFA89A8C)),
             ],
           ),
         ),

@@ -137,4 +137,34 @@ describe("auth", () => {
     const me = await ctx.api("GET", "/auth/me", { token: admin.token });
     expect(me.body.panel).toBe("/admin");
   });
+
+  it("lets riders sign in only in the Rider app", async () => {
+    const rider = await userWithRoles(ctx, [{ role: "RIDER" }], "Rider Only");
+    const login = (headers: Record<string, string>) => ctx.api("POST", "/auth/login", { body: { identifier: rider.phone, password: PASSWORD }, headers });
+    // The website (no app) and the other apps are refused, with a plain message.
+    for (const headers of [{ "x-app": "", "x-df-client": "web" }, { "x-app": "operations" }, { "x-app": "merchant" }]) {
+      const res = await login(headers);
+      expect(res.status).toBe(403);
+      expect(res.body.error).toMatchObject({ code: "RIDER_APP_ONLY", message: "Riders sign in with the Delivery Fast Rider app." });
+    }
+    // An SMS code on the website: the same.
+    const otp = await ctx.api("POST", "/auth/otp", { body: { phone: rider.phone, purpose: "LOGIN" }, headers: { "x-app": "" } });
+    expect((await ctx.api("POST", "/auth/login/otp", { body: { phone: rider.phone, otp: otp.body.devCode }, headers: { "x-app": "" } })).body.error.code).toBe("RIDER_APP_ONLY");
+    // The Rider app signs in; its session refreshes there, and a refresh from anywhere else is refused and ends that session.
+    const app = await login({ "x-app": "rider" });
+    expect(app.status).toBe(200);
+    const again = await ctx.api("POST", "/auth/refresh", { body: { refreshToken: app.body.refreshToken }, headers: { "x-app": "rider" } });
+    expect(again.status).toBe(200);
+    const web = await ctx.api("POST", "/auth/refresh", { body: { refreshToken: again.body.refreshToken }, headers: { "x-app": "" } });
+    expect(web.body.error.code).toBe("RIDER_APP_ONLY");
+    expect(await ctx.prisma.session.count({ where: { userId: rider.user.id, revokedReason: "rider_app_only" } })).toBe(1);
+  });
+
+  it("signs a rider with another role (staff, merchant) in on the web, to that panel", async () => {
+    const hubRow = await ctx.prisma.hub.create({ data: { code: "HUB-RW", name: "Rider web hub", district: "Dhaka North", address: "Road 1" } });
+    const both = await userWithRoles(ctx, [{ role: "RIDER" }, { role: "HUB_OPERATOR", hubId: hubRow.id }], "Rider And Manager");
+    const res = await ctx.api("POST", "/auth/login", { body: { identifier: both.phone, password: PASSWORD }, headers: { "x-app": "", "x-df-client": "web" } });
+    expect(res.status).toBe(200);
+    expect(res.body.user.panel).toBe("/ops");
+  });
 });

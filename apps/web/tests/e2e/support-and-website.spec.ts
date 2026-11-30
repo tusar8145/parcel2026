@@ -159,40 +159,6 @@ test("customer ticket with attachment, answered from the operations inbox; order
   expect(ops.errors).toEqual([]);
 });
 
-test("a rider's dispatch callback request becomes a support ticket", async ({ browser }) => {
-  const id = unique();
-  const account = await fx.rider("Gulshan Sorting Hub");
-  const rider = await open(browser, "/login");
-  await signIn(rider, account.login, account.password);
-  await expect(rider).toHaveURL(/\/rider/);
-  await rider.waitForSelector("html.legacy-ready", { state: "attached" });
-  await rider.click('#navigation [data-page="Help & safety"]');
-  await rider.click('button[data-support-mode="call"]');
-  await expect(rider.locator("#modalFields")).toContainText("This creates a support ticket.");
-  await rider.selectOption("#supportTopic", "Rider safety");
-  await rider.fill("#supportMessage", `Flat tyre near Gulshan 2 ${id}`);
-  await rider.click("#submitAction");
-  await expect(toast(rider)).toContainText(/DF-SUP-\d{6}-\d{4} created · Callback requested/);
-  const number = (await toast(rider).textContent())!.match(/DF-SUP-\d{6}-\d{4}/)![0];
-  // Listed under "My support requests" on Help & safety.
-  const requests = rider.locator(".panel", { hasText: "My support requests" });
-  await expect(requests).toContainText(number);
-  await expect(requests).toContainText("Rider or safety");
-  await expect(requests).toContainText("Phone callback");
-
-  const ops = await opsPanel(browser);
-  await ops.click('#navigation [data-page="Support"]');
-  const card = ops.locator(`[data-support-open="${number}"]`);
-  await expect(card).toContainText("Dispatch callback request · Rider safety");
-  await card.click();
-  await expect(ops.locator(".st-thread")).toContainText(`Flat tyre near Gulshan 2 ${id}`);
-  const ticket = await api(ops, `/support/tickets/${number}`);
-  expect(ticket).toMatchObject({ category: "Rider or safety", priority: "HIGH", requester: { name: account.name } });
-
-  expect(rider.errors).toEqual([]);
-  expect(ops.errors).toEqual([]);
-});
-
 test("partner applications: a visitor signs up, returns to the form, and staff see the applications", async ({ browser }) => {
   const id = unique();
   const business = `E2E Shop ${id}`;

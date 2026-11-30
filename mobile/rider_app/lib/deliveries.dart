@@ -645,7 +645,7 @@ class _DeliverPageState extends State<DeliverPage> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFD0D5DD)),
+                        border: Border.all(color: const Color(0xFFD9CFC4)),
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),

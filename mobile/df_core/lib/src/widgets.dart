@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 
-const brand = Color(0xFF2F55C9);
-const ink = Color(0xFF283041);
-const muted = Color(0xFF667085);
-const line = Color(0xFFE4E7EC);
-const page = Color(0xFFF4F6FB);
+// The web panels' colours (packages/panel-ui/src/workspace/theme.css): orange, warm greys, cream page.
+const brand = Color(0xFFE8711C);
+/// The panel menu's orange, top to bottom (and its darker orange).
+const brandLight = Color(0xFFF39A3D);
+const brandDark = Color(0xFFC2560D);
+const ink = Color(0xFF2B231D);
+const muted = Color(0xFF74685D);
+const line = Color(0xFFECE4DA);
+const page = Color(0xFFF7F4EF);
 const good = Color(0xFF067647);
 const warn = Color(0xFFB54708);
 const bad = Color(0xFFB42318);
+/// Parcels on the move (as the panels' blue status labels).
+const info = Color(0xFF1D5FD0);
 
 void snack(BuildContext context, String message) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
@@ -103,7 +109,7 @@ class EmptyView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
       child: Column(
         children: [
-          Icon(icon, size: 44, color: const Color(0xFF98A2B3)),
+          Icon(icon, size: 44, color: const Color(0xFFA89A8C)),
           const SizedBox(height: 10),
           Text(
             text,
@@ -233,7 +239,7 @@ class StatTile extends StatelessWidget {
                       child: Icon(icon, size: 18, color: color),
                     ),
                   const Spacer(),
-                  if (onTap != null) const Icon(Icons.chevron_right, size: 18, color: Color(0xFF98A2B3)),
+                  if (onTap != null) const Icon(Icons.chevron_right, size: 18, color: Color(0xFFA89A8C)),
                 ],
               ),
               const SizedBox(height: 10),
@@ -309,7 +315,7 @@ Color statusColor(String? status) {
     case 'PENDING':
       return warn;
     default:
-      return brand;
+      return info;
   }
 }
 
@@ -329,11 +335,12 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = statusColor(status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: c.withValues(alpha: .1), borderRadius: BorderRadius.circular(20)),
+      // A square status label, as on the web panels (Jira's lozenge).
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(color: c.withValues(alpha: .12), borderRadius: BorderRadius.circular(4)),
       child: Text(
-        label ?? humanize(status),
-        style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700),
+        (label ?? humanize(status)).toUpperCase(),
+        style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .3),
       ),
     );
   }
@@ -351,9 +358,9 @@ class AiBadge extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF2F55C9), Color(0xFF6B8CF0)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        gradient: const LinearGradient(colors: [Color(0xFFF39A3D), Color(0xFFE0621A)], begin: Alignment.topLeft, end: Alignment.bottomRight),
         borderRadius: BorderRadius.circular(10),
-        boxShadow: const [BoxShadow(color: Color(0x302F55C9), blurRadius: 10, offset: Offset(0, 4))],
+        boxShadow: const [BoxShadow(color: Color(0x30E8711C), blurRadius: 10, offset: Offset(0, 4))],
       ),
       child: const Stack(
         clipBehavior: Clip.none,

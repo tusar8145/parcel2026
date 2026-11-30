@@ -24,7 +24,9 @@ export async function startApp(): Promise<TestContext> {
       method: method as "GET",
       url: `/api/v1${url}`,
       payload: opts.body as object | undefined,
-      headers: { ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}), ...opts.headers },
+      // Sign-in requests come "from the Rider app" unless a test says otherwise: riders sign in only there
+      // (assertRiderApp, auth.service.ts); every other account signs in the same with or without it.
+      headers: { ...(url.startsWith("/auth/") ? { "x-app": "rider" } : {}), ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}), ...opts.headers },
     });
     return { status: res.statusCode, body: res.body ? safeJson(res.body) : undefined, headers: res.headers };
   };

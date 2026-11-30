@@ -17,7 +17,7 @@ import type { UserActor } from "../../common/auth/actor";
 import { AppError, notFound, unauthorized } from "../../common/errors";
 import { env, isProduction } from "../../config/env";
 import { PrismaService } from "../../common/prisma.service";
-import { AuthService, type MfaChallengeResult } from "./auth.service";
+import { AuthService, assertRiderApp, type MfaChallengeResult } from "./auth.service";
 import { SessionService, type SessionTokens } from "./session.service";
 
 export const REFRESH_COOKIE = "df_rt";
@@ -119,7 +119,15 @@ export class AuthController {
     if (!token) throw unauthorized("NO_SESSION", "Please sign in");
     try {
       const session = await this.sessions.rotate(token, meta);
-      return this.respond(req, reply, { session, user: await this.auth.me(session.userId) });
+      const user = await this.auth.me(session.userId);
+      // A rider still signed in on the website (or in another app) from before: signed out.
+      try {
+        assertRiderApp(user.roles, meta);
+      } catch (error) {
+        await this.sessions.revoke(session.sessionId, "rider_app_only");
+        throw error;
+      }
+      return this.respond(req, reply, { session, user });
     } catch (error) {
       this.clearCookie(reply);
       throw error;

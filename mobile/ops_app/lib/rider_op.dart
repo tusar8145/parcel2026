@@ -245,7 +245,7 @@ class RiderOperationPage extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Text(text),
-      trailing: const Icon(Icons.qr_code_scanner, color: Color(0xFF98A2B3)),
+      trailing: const Icon(Icons.qr_code_scanner, color: Color(0xFFA89A8C)),
       onTap: () => onTap(context),
     ),
   );
@@ -548,7 +548,7 @@ class _OpsDeliverPageState extends State<OpsDeliverPage> {
                   if (_method == 'SIGNATURE') ...[
                     Container(
                       height: 180,
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFD0D5DD))),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFD9CFC4))),
                       child: ClipRRect(borderRadius: BorderRadius.circular(10), child: SignaturePad(key: _pad)),
                     ),
                     Row(

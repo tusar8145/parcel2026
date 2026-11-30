@@ -7,6 +7,14 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.65.0 — 2026-12-01
+- Merchant Overview: how many parcels are Picked up, In transit, Out for delivery and Delivered right now; a click opens All requests showing just those.
+- Merchant Services & pricing: simpler: a small card per kind of service, one line per service (included, its price, or Request), packed without gaps; the worked examples are gone (the calculator gives any price).
+- Merchant Support: a smaller conversation area; attachments stand out (highlighted, with a paperclip), and so does the reply's file box once files are chosen.
+- Merchant All requests and New requests: the filters no longer touch the line above them.
+- Merchant panel: the parcel side panel closes when you click outside it.
+- Courier Operations › Log in as: the reason is optional, and "Tell them" starts on No.
+
 ## 1.64.0 — 2026-12-01
 - Merchant panel search works like Courier Operations: the search box opens a large window; a tracking ID, CN, order reference, phone number or name shows the parcel at once, with its tracking steps and history, map, recipient, shipment, price, proof of delivery and the messages to you and your customer. Only your own parcels, and only what a merchant may see (no staff notes or hub work). Searching by a name or part of a tracking ID works again (it showed "couldn't reach Delivery Fast").
 - Merchant Overview: four cards instead of eight (booked, delivered with the success rate, the money, needs attention); the two columns line up and the chart's last time is no longer cut off.

@@ -190,6 +190,9 @@ describe("log in as (operations managers and super admins)", () => {
     // Out of range durations are refused.
     expect((await start(ops.token, { merchantId: merchant.id, minutes: 61 })).status).toBe(422);
     expect((await start(ops.token, { merchantId: merchant.id, minutes: 4 })).status).toBe(422);
-    expect((await start(ops.token, { merchantId: merchant.id, reason: "short" })).status).toBe(422);
+    expect((await start(ops.token, { merchantId: merchant.id, reason: "x".repeat(301) })).status).toBe(422);
+    // A reason is optional.
+    const noReason = await ctx.api("POST", "/admin/impersonations", { token: ops.token, body: { merchantId: merchant.id, minutes: 5 } });
+    expect(noReason.status, JSON.stringify(noReason.body)).toBe(201);
   });
 });

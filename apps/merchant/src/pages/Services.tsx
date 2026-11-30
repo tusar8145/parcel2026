@@ -186,84 +186,40 @@ function Title({ title, text, tools }: { title: string; text: string; tools?: Re
   );
 }
 
-/** Every service in one list, grouped (Jira-style group rows): in the plan with its price, or "Request". */
+/**
+ * The plan's services: one small card per kind of service (delivery types, hand-over, delivery, payment, proof,
+ * tracking, integrations), packed in columns. A line per service: ✓ and its price, or "Request" when it isn't in the
+ * plan; the longer description shows on hover.
+ */
 function ServicesTab({ d, request }: { d: Plan; request: (name: string) => void }) {
-  const [filter, setFilter] = useState<"all" | "included" | "not">("all");
-  const show = (i: { included: boolean }) => filter === "all" || (filter === "included" ? i.included : !i.included);
-  const sections = d.services.filter(s => s.items.some(show));
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <div>
-          <h2 className="panel-title">What your plan includes</h2>
-          <p className="panel-subtitle">Only services in your plan appear in your order form, Excel template and API.</p>
-        </div>
-        <div className="tools">
-          <div className="seg-tabs" role="group" aria-label="Show">
-            {(["all", "included", "not"] as const).map(f => (
-              <button key={f} type="button" aria-pressed={filter === f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
-                {{ all: "All", included: "In your plan", not: "Not in your plan" }[f]}
-              </button>
+    <div className="svc-sections">
+      {d.services.map(s => (
+        <section key={s.title} className="panel svc-card">
+          <header>
+            <h3>{s.title}</h3>
+            <small>{`${s.items.filter(i => i.included).length} of ${s.items.length}`}</small>
+          </header>
+          <ul>
+            {s.items.map(i => (
+              <li key={i.code} className={i.included ? "" : "off"} title={i.detail}>
+                {i.included ? <Ok /> : <No />}
+                <span className="svc-name">{i.label}</span>
+                <span className="svc-val">
+                  {i.included ? (
+                    i.always ? "Always included" : i.price && !/^no extra charge$/i.test(i.price) ? i.price : "Included"
+                  ) : (
+                    <button type="button" className="link-button" onClick={() => request(i.label)}>
+                      Request
+                    </button>
+                  )}
+                </span>
+              </li>
             ))}
-          </div>
-        </div>
-      </div>
-      <div className="table-wrap">
-        <table className="table dfp-svc-table">
-          <thead>
-            <tr>
-              <th>Service</th>
-              <th>Price</th>
-              <th />
-            </tr>
-          </thead>
-          {sections.map(s => (
-            <tbody key={s.title}>
-              <tr className="dfp-group">
-                <th colSpan={3}>
-                  {s.title}
-                  <small>{`${s.items.filter(i => i.included).length} of ${s.items.length} · ${s.hint}`}</small>
-                </th>
-              </tr>
-              {s.items.filter(show).map(i => (
-                <tr key={i.code} className={i.included ? "" : "off"}>
-                  <td>
-                    <span className="dfp-svc-line">
-                      {i.included ? <Ok /> : <No />}
-                      <span>
-                        <strong>{i.label}</strong>
-                        <span className="sub">{i.detail}</span>
-                      </span>
-                    </span>
-                  </td>
-                  <td className="dfp-svc-price">{i.included ? i.price || "—" : "—"}</td>
-                  <td className="dfp-svc-state">
-                    {i.always ? (
-                      <span className="pill good">Always included</span>
-                    ) : i.included ? (
-                      <span className="pill good">In your plan</span>
-                    ) : (
-                      <button type="button" className="button sm" onClick={() => request(i.label)}>
-                        Request
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          ))}
-          {!sections.length ? (
-            <tbody>
-              <tr>
-                <td colSpan={3} className="empty-cell">
-                  Nothing to show for this filter.
-                </td>
-              </tr>
-            </tbody>
-          ) : null}
-        </table>
-      </div>
-    </section>
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -604,24 +560,6 @@ function PricingTab({ d }: { d: Plan }) {
           </div>
           {rows(p.failed)}
         </div>
-      </div>
-      <Title title="Examples" text="Worked out with your plan's prices, exactly as an order is priced." />
-      <div className="dfp-grid">
-        {d.examples.map(e => (
-          <div key={e.title} className="dfp-card">
-            <h4 style={{ margin: "0 0 8px" }}>{e.title}</h4>
-            {e.lines.map(l => (
-              <div key={l.label} className="dfp-line">
-                <span>{l.label}</span>
-                <span>{signed(l.amount)}</span>
-              </div>
-            ))}
-            <div className="dfp-total">
-              <span>You pay</span>
-              <span>{tk(e.total)}</span>
-            </div>
-          </div>
-        ))}
       </div>
       <section className="panel">
         <div className="panel-head">

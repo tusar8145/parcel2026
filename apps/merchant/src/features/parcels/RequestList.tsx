@@ -89,7 +89,7 @@ interface Answer {
 
 export function RequestList({ kind }: { kind: ListKind }) {
   const m = useMerchant();
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const start = kept.get(kind);
   const [filters, setFiltersState] = useState<Filters>(start?.filters ?? defaults(kind));
   const [page, setPage] = useState(start?.page ?? 1);
@@ -121,6 +121,26 @@ export function RequestList({ kind }: { kind: ListKind }) {
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, list.data?.pages ?? 1);
+
+  // ?status=<label> (the Overview's status tiles): that status over all dates, then the address is left clean.
+  const wantedStatus = params.get("status");
+  useEffect(() => {
+    if (!wantedStatus) return;
+    if (STATUSES[kind].includes(wantedStatus)) {
+      setFiltersState({ ...defaults(kind), from: "", to: "", status: wantedStatus });
+      setSearch("");
+      setPage(1);
+      setTicked(new Set());
+    }
+    setParams(
+      p => {
+        p.delete("status");
+        return p;
+      },
+      { replace: true },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedStatus, kind]);
 
   function setFilters(patch: Partial<Filters>) {
     const next = { ...filters, ...patch };

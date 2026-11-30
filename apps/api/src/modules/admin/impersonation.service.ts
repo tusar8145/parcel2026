@@ -17,7 +17,8 @@ export const startImpersonationSchema = z
   userId: z.uuid("Choose a user").optional(),
   riderId: z.uuid("Choose a rider").optional(),
   merchantId: z.uuid("Choose a merchant").optional(),
-  reason: z.string("Say why you need access").trim().min(10, "Say why you need access (at least 10 characters)").max(300, "Use at most 300 characters"),
+  /** Why access is needed (optional; recorded in the audit log). */
+  reason: z.string().trim().max(300, "Use at most 300 characters").optional().default(""),
   /** 5–60 minutes, default 15. */
   minutes: z.coerce.number().int().min(5, "At least 5 minutes").max(60, "At most 60 minutes").default(15),
   /** Read-only unless full access is explicitly chosen. */

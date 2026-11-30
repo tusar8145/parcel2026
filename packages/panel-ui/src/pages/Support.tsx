@@ -8,6 +8,7 @@
  * live ticket.updated / application.updated events; ?ticket=<number> opens that ticket.
  */
 import { Select } from "../ui/Select";
+import { Icon } from "../ui/Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -541,6 +542,7 @@ function Composer({ done, prefill, bare = false }: { done: (d: Detail) => void; 
 function Thread({ ticket, staff, changed, desk = false }: { ticket: Ticket; staff: boolean; changed: (d?: Detail | null) => void; desk?: boolean }) {
   const { user } = useAuth();
   const [, setParams] = useSearchParams();
+  const [chosen, setChosen] = useState(0);
   const qc = useQueryClient();
   const detail = useQuery({ queryKey: ["support", "ticket", ticket.number, ticket.updatedAt], queryFn: () => api<Detail>(`/support/tickets/${encodeURIComponent(ticket.number)}`), staleTime: 60_000 });
   const assignees = useQuery({ queryKey: ["support", "assignees"], queryFn: () => api<{ id: string; name: string }[]>("/support/assignees"), enabled: staff, staleTime: 10 * 60_000 });
@@ -579,6 +581,7 @@ function Thread({ ticket, staff, changed, desk = false }: { ticket: Ticket; staf
       setReply("");
       setInternal(false);
       if (files.current) files.current.value = "";
+      setChosen(0);
       changed(d);
       toast(staff && internal ? "Internal note added." : "Reply added to the support conversation.", "good");
     } catch (err) {
@@ -724,7 +727,7 @@ function Thread({ ticket, staff, changed, desk = false }: { ticket: Ticket; staf
             const system = m.author.kind === "system";
             const mine = !!m.author.id && m.author.id === user?.id;
             return (
-              <article key={m.id} className={`support-message${mine ? " mine" : ""}${m.internal ? " internal" : ""}`}>
+              <article key={m.id} className={`support-message${mine ? " mine" : ""}${m.internal ? " internal" : ""}${m.attachments?.length ? " has-files" : ""}`}>
                 <div className="row" style={{ justifyContent: "space-between" }}>
                   <strong>
                     {desk && mine ? "You" : system ? "Delivery Fast support" : m.author.label}
@@ -740,9 +743,10 @@ function Thread({ ticket, staff, changed, desk = false }: { ticket: Ticket; staf
                 </div>
                 <p style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{m.body}</p>
                 {m.attachments?.length ? (
-                  <div className="row" style={{ marginTop: 6 }}>
+                  <div className="row" style={{ marginTop: 8, gap: 6 }}>
                     {m.attachments.map(f => (
-                      <a key={f.id} href={`/api/v1/files/${f.id}`} className="button sm" onClick={e => (e.preventDefault(), void downloadAttachment(f.id).catch(toastError))}>
+                      <a key={f.id} href={`/api/v1/files/${f.id}`} className="attach-chip" title="Download" onClick={e => (e.preventDefault(), void downloadAttachment(f.id).catch(toastError))}>
+                        <Icon name="paperclip" size={14} />
                         {f.filename}
                       </a>
                     ))}
@@ -766,7 +770,7 @@ function Thread({ ticket, staff, changed, desk = false }: { ticket: Ticket; staf
             <span className="sr-only">Write a reply</span>
             <textarea className="textarea" maxLength={3000} rows={3} value={reply} onChange={e => setReply(e.target.value)} placeholder="Write a reply to this conversation" />
           </label>
-          <input ref={files} className="input" type="file" accept={ACCEPT} multiple aria-label="Attach files" title="Photos, PDF, Office, CSV or text · up to 5 files, 5 MB each" />
+          <input ref={files} className={`input${chosen ? " has-files" : ""}`} type="file" accept={ACCEPT} multiple aria-label="Attach files" title="Photos, PDF, Office, CSV or text · up to 5 files, 5 MB each" onChange={e => setChosen(e.target.files?.length ?? 0)} />
           <div className="row" style={{ justifyContent: "flex-end" }}>
             {staff ? (
               <>

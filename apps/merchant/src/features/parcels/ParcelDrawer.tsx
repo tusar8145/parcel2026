@@ -74,8 +74,20 @@ export default function ParcelDrawer() {
     if (!id) return;
     closeRef.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open]") && close();
+    // A press outside the panel closes it, but not one in a dialog, menu, list or message it opened itself. (On a
+    // pressdown: a click on another parcel then opens that one.)
+    const outside = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.isConnected || document.querySelector("dialog[open]")) return;
+      if (t.closest(".drawer, dialog, [role='dialog'], [role='listbox'], [role='menu'], .menu, .toast, .toasts, .gs-backdrop")) return;
+      close();
+    };
     document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
+    document.addEventListener("mousedown", outside);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("mousedown", outside);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   if (!id) return null;

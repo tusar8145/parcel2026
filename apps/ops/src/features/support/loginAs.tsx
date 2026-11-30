@@ -81,7 +81,7 @@ export async function loginAs(subject: { merchantId?: string; riderId?: string; 
           hint: blocked.length ? `${blocked.length} other member${blocked.length === 1 ? "" : "s"} can't be opened (staff or inactive).` : undefined,
         }
       : { id: "member", type: "static", label: "Account", value: label(usable[0]) },
-    { id: "reason", label: "Reason (recorded and shown in the audit log)", type: "textarea", required: true, maxLength: 300, rows: 2, full: true, placeholder: "e.g. Ticket TK-1042: merchant can't see yesterday's pickups" },
+    { id: "reason", label: "Reason (recorded in the audit log)", type: "textarea", maxLength: 300, rows: 2, full: true, placeholder: "e.g. Ticket TK-1042: merchant can't see yesterday's pickups" },
     { id: "minutes", label: "Duration (minutes, 5–60)", type: "number", required: true, value: "15", min: 5, max: 60, step: 1 },
     full
       ? { id: "access", label: "Access", type: "select", required: true, value: "ro", options: [{ value: "ro", label: "Read-only (recommended)" }, { value: "full", label: "Full access (changes allowed)" }] }
@@ -96,7 +96,7 @@ export async function loginAs(subject: { merchantId?: string; riderId?: string; 
             show: v => v.access === "full",
             render: <span style={{ color: "var(--bad)", fontWeight: 600 }}>Full access lets you make changes as this person (bookings, payments, settings). Every action is recorded under your name.</span>,
           },
-          { id: "notify", label: "Tell them", type: "select", value: "yes", options: [{ value: "yes", label: "Yes, by SMS / email / in-app (recommended)" }, { value: "no", label: "No" }] },
+          { id: "notify", label: "Tell them", type: "select", value: "no", options: [{ value: "no", label: "No" }, { value: "yes", label: "Yes, by SMS / email / in-app" }] },
         ] as FormField[])
       : [{ id: "notifyInfo", type: "static", label: "Tell them", full: true, value: "They are told by SMS / email / in-app that support is viewing their account." } as FormField]),
   ];
@@ -107,10 +107,9 @@ export async function loginAs(subject: { merchantId?: string; riderId?: string; 
     submit: "Open in a new tab",
     fields,
     validate: {
-      reason: v => (v.trim().length < 10 ? "Say why you need access (at least 10 characters)" : ""),
       minutes: v => (!/^\d+$/.test(v) || Number(v) < 5 || Number(v) > 60 ? "Choose 5 to 60 minutes" : ""),
     },
-    review: v => (v.access === "full" ? [["Account", label(pick(v.member))], ["Access", "Full access: changes allowed"], ["Duration", `${v.minutes} minutes`], ["Reason", v.reason]] : null),
+    review: v => (v.access === "full" ? [["Account", label(pick(v.member))], ["Access", "Full access: changes allowed"], ["Duration", `${v.minutes} minutes`], ["Reason", v.reason.trim() || "—"]] : null),
     confirm: "Open with full access",
     onSubmit: async v => {
       const target = pick(v.member);

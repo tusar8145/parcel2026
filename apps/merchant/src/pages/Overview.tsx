@@ -41,12 +41,19 @@ interface Series {
   previous: number[];
 }
 interface Stats {
-  parcels: { inTransit: number; awaitingPickup: number; awaitingDropOff?: number; needsAttention: number };
+  parcels: { inTransit: number; awaitingPickup: number; awaitingDropOff?: number; needsAttention: number; byStatus?: Record<string, number> };
   today: { shipments: number; delivered: number; completionRate: number | null };
   money: { unbilled: { charges: number; parcels: number }; payouts?: { lastPaid?: { amount: number; paidAt: string } | null } } | null;
   range?: Range;
 }
 
+/** The status tiles: how many parcels are at each stage now; a click opens All requests on that status. */
+const STAGES: [string, string, string][] = [
+  ["PICKED_UP", "Picked up", "var(--warn)"],
+  ["IN_TRANSIT", "In transit", "var(--info)"],
+  ["OUT_FOR_DELIVERY", "Out for delivery", "var(--violet)"],
+  ["DELIVERED", "Delivered", "var(--good)"],
+];
 const pct = (n: number | null | undefined) => (n == null ? "—" : `${Number(n).toFixed(1)}%`);
 function trend(now: number, before: number | undefined) {
   if (!before) return null;
@@ -120,43 +127,28 @@ export default function Overview() {
           onClick={() => navigate(pathOf("All requests", m.doc))}
         />
       </div>
+      <div className="status-strip" aria-label="Parcels by status now">
+        {STAGES.map(([code, label, color]) => (
+          <button key={code} type="button" className="status-tile" onClick={() => navigate(`${pathOf("All requests", m.doc)}?status=${encodeURIComponent(label)}`)} title={`Show the ${doc ? "requests" : "orders"} that are ${label.toLowerCase()}`}>
+            <span className="status-tile-label">
+              <i style={{ background: color }} />
+              {label}
+            </span>
+            <strong>{st ? num(st.parcels.byStatus?.[code] ?? 0) : "–"}</strong>
+          </button>
+        ))}
+      </div>
       <div className="content-grid">
         <Panel title={doc ? "Document volume" : "Orders & sales"} subtitle={r ? `${doc ? "Documents" : "Orders"} per ${r.series.bucket} · vs. the previous period` : ""}>
           <div className="panel-body">{r ? <Chart series={r.series} /> : <div className="skeleton" style={{ height: 220 }} />}</div>
         </Panel>
-        <Panel title="Delivery overview" subtitle="Right now">
+        <Panel title="Recent activity">
           <div className="panel-body">
-          <div className="progress-label">
-            <span>{`Delivered today: ${num(st?.today.delivered)} of ${num(st?.today.shipments)}`}</span>
-            <strong>{Math.round(st?.today.completionRate ?? 0)}%</strong>
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${Math.min(100, st?.today.completionRate ?? 0)}%` }} />
-          </div>
-          <div className="dispatch-list">
-            {(
-              [
-                ["var(--info)", "In transit", st?.parcels.inTransit],
-                ["var(--good)", "Delivered", st?.today.delivered],
-                ["var(--warn)", "Pickup scheduled", st?.parcels.awaitingPickup],
-                ["var(--bad)", doc ? "Signature / delivery issue" : "Delivery issue", st?.parcels.needsAttention],
-                ["var(--violet)", "Awaiting drop-off", st?.parcels.awaitingDropOff ?? 0],
-              ] as [string, string, number | undefined][]
-            ).map(([color, label, n]) => (
-              <div className="dispatch-row" key={label}>
-                <span className="dispatch-label">
-                  <i style={{ background: color }} />
-                  {label}
-                </span>
-                <strong>{num(n)}</strong>
-              </div>
-            ))}
-          </div>
+            <Activity doc={doc} paid={st?.money?.payouts?.lastPaid ?? null} parcels={recent.data?.items ?? []} openParcel={openParcel} />
           </div>
         </Panel>
       </div>
-      <div className="content-grid">
-        <Panel
+      <Panel
           title={doc ? "Recent delivery requests" : "Recent orders"}
           tools={
             <Button size="sm" onClick={() => navigate(pathOf("All requests", m.doc))}>
@@ -202,12 +194,6 @@ export default function Overview() {
             </table>
           </div>
         </Panel>
-        <Panel title="Recent activity">
-          <div className="panel-body">
-            <Activity doc={doc} paid={st?.money?.payouts?.lastPaid ?? null} parcels={recent.data?.items ?? []} openParcel={openParcel} />
-          </div>
-        </Panel>
-      </div>
     </>
   );
 }

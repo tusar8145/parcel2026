@@ -7,6 +7,15 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.64.0 — 2026-12-01
+- Merchant panel search works like Courier Operations: the search box opens a large window; a tracking ID, CN, order reference, phone number or name shows the parcel at once, with its tracking steps and history, map, recipient, shipment, price, proof of delivery and the messages to you and your customer. Only your own parcels, and only what a merchant may see (no staff notes or hub work). Searching by a name or part of a tracking ID works again (it showed "couldn't reach Delivery Fast").
+- Merchant Overview: four cards instead of eight (booked, delivered with the success rate, the money, needs attention); the two columns line up and the chart's last time is no longer cut off.
+- Merchant Services & pricing: the plan in one card (no more "in force since 1 Jan 1970"); every service in one list with its price, "In your plan" or "Request"; route prices in one table; the price calculator shows the price beside the form. The SMS & email tab no longer turns the page blank.
+- Merchant API & Webhooks: three tabs (API keys, Webhooks, Documentation); the base URL and the endpoints are shown as written (they were in capitals); webhook events in two columns.
+- Merchant Support: a help desk: your tickets on the left (search; Open, Waiting for you, Closed, All), the conversation on the right as a chat with the reply box at the foot, a note when a ticket waits for your reply, and the new-ticket form in the same place.
+- Merchant Settings: a section menu on the left with each section's state, the section's form on the right in the page (no popups), and what is left to finish setting up at the top.
+- Merchant panel: page titles without the extra line above them; panels side by side line up (Overview, API & Webhooks; also in Courier Operations).
+
 ## 1.63.0 — 2026-11-30
 - Riders sign in only in the Delivery Fast Rider app: the website, the Merchant app and the Operations app tell them "Riders sign in with the Delivery Fast Rider app." A rider still signed in on the website is signed out. People who are also staff or a merchant still sign in on the web, to that panel.
 - The rider web pages are gone: their old address opens the app download page, and an approved rider applicant is sent there too.

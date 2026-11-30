@@ -207,7 +207,46 @@ h1, h2, h3, h4 { color: var(--ink); margin: 0; font-weight: 650; letter-spacing:
 .dfp{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .dfp-hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .dfp-card{background:var(--surface,#fff);border:1px solid var(--line,#e3e6ea);border-radius:12px;padding:18px}
-.dfp-plan{display:flex;flex-direction:column;gap:10px;background:linear-gradient(135deg,var(--green-soft,#e3f4e9),#fff 70%)}
+.dfp-plan{display:flex;flex-direction:column;gap:10px}
+/* Merchant › Services & pricing: the plan in one card (name, then four facts). */
+.dfp-summary{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2.4fr);align-items:center;gap:8px 24px;padding:18px 20px}
+.dfp-summary-plan small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.dfp-summary-plan h2{margin:2px 0 4px;font-size:20px;line-height:1.25}
+.dfp-summary-plan p{margin:0;color:var(--muted);font-size:13px}
+.dfp-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+.dfp-fact{padding:2px 16px;border-left:1px solid var(--line)}
+.dfp-fact dt{color:var(--muted);font-size:12px;font-weight:600}
+.dfp-fact dd{margin:2px 0;font-size:20px;font-weight:700;color:var(--ink)}
+.dfp-fact small{color:var(--muted);font-size:12px}
+@media (max-width:1100px){.dfp-summary{grid-template-columns:minmax(0,1fr)}.dfp-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0}.dfp-fact:nth-child(odd){border-left:0;padding-left:0}}
+/* The service list: a group row per kind of service, one row per service. */
+/* Merchant › API & Webhooks: the base URL beside a panel title (as written: never in capitals). */
+.hook-events{columns:2 220px;column-gap:24px}
+.hook-events > label{break-inside:avoid;margin:0 0 10px!important}
+.api-endpoint{margin-left:6px;padding:2px 7px;border-radius:5px;background:var(--surface-2,#faf8f5);border:1px solid var(--line);color:var(--ink);font-size:12px;font-weight:500;text-transform:none}
+.api-base{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:600}
+.api-base code{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2,#faf8f5);color:var(--ink);font-size:12px;font-weight:500;text-transform:none;letter-spacing:0}
+.dfp-svc-table td{vertical-align:middle}
+.dfp-svc-table .dfp-group th{padding:14px 12px 6px;background:none;border-bottom:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:700;text-transform:none;letter-spacing:0}
+.dfp-svc-table .dfp-group small{display:block;margin-top:2px;color:var(--muted);font-size:12px;font-weight:500}
+.dfp-svc-table tbody:first-of-type .dfp-group th{padding-top:10px}
+.dfp-svc-line{display:flex;gap:10px;align-items:flex-start}
+.dfp-svc-line strong{display:block;font-weight:600}
+.dfp-svc-line .sub{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}
+.dfp-svc-table tr.off strong{color:var(--muted)}
+.dfp-svc-table td.dfp-svc-price{white-space:nowrap;font-weight:600;color:var(--ink)}
+.dfp-svc-table tr.off td.dfp-svc-price{color:var(--faint);font-weight:500}
+.dfp-svc-table td.dfp-svc-state{width:1%;white-space:nowrap;text-align:right}
+/* Route prices: one table. */
+.dfp-route-table td{vertical-align:middle}
+.dfp-route-table td strong{display:block;font-weight:600}
+.dfp-route-table td .sub{display:block;color:var(--muted);font-size:12.5px}
+.dfp-route-table td.dfp-route-price{font-size:16px;font-weight:700;color:var(--ink);white-space:nowrap}
+/* Price calculator: the form, and the price beside it. */
+.dfp-calc-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:20px;align-items:start}
+.dfp-calc-result{padding:14px 16px;border-radius:10px;background:var(--surface-2,#faf8f5);border:1px solid var(--line)}
+.dfp-calc-result .faint{margin:0}
+@media (max-width:900px){.dfp-calc-layout{grid-template-columns:minmax(0,1fr)}}
 .dfp-plan h2{margin:0;font-size:22px;line-height:1.25}
 .dfp-plan p{margin:0;color:var(--muted,#6b7482);font-size:13px}
 .dfp-tags{display:flex;flex-wrap:wrap;gap:6px}
@@ -595,6 +634,41 @@ dialog.dialog::backdrop { background: rgb(16 24 40 / 45%); backdrop-filter: blur
 .support-message.mine { background: #f5f8ff; border-color: #d6e0fb; }
 .support-message.internal { background: #fffaeb; border-color: #f5dfa0; }
 @media (max-width: 900px) { .support-layout { grid-template-columns: 1fr; } }
+/* Merchant › Support: the help desk (ticket list | conversation), one panel the height of the window. */
+.sp-desk { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); height: max(520px, calc(100vh - 230px)); overflow: hidden; }
+.sp-list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+.sp-list-head { display: grid; gap: 10px; padding: 12px; border-bottom: 1px solid var(--line); }
+.sp-filters { display: flex; flex-wrap: wrap; gap: 2px; }
+.sp-filters button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.sp-filters button span { color: var(--faint); font-weight: 600; }
+.sp-filters button:hover { background: var(--surface-2, #faf8f5); color: var(--ink); }
+.sp-filters button.on { border-color: var(--primary-line, var(--line)); background: var(--primary-soft); color: var(--primary); }
+.sp-filters button.on span { color: var(--primary); }
+.sp-items { flex: 1; min-height: 0; overflow: auto; }
+.sp-item { display: grid; gap: 4px; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.sp-item:hover { background: var(--surface-2, #faf8f5); }
+.sp-item.on { border-left-color: var(--primary); background: var(--primary-soft); }
+.sp-item-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.sp-item-top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sp-item.waiting .sp-item-top strong { font-weight: 700; }
+.sp-item-top small, .sp-item-meta small { flex: none; color: var(--faint); font-size: 12px; }
+.sp-item-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.sp-item-meta { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.sp-none { padding: 24px 16px; color: var(--muted); text-align: center; }
+.sp-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.sp-pane-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.sp-pane-head h2 { margin: 0; font-size: 16px; }
+.sp-pane-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.sp-compose { overflow: auto; }
+.sp-thread { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.sp-thread .support-messages { flex: 1; max-height: none; min-height: 0; padding: 16px 18px; align-content: start; background: var(--surface-2, #faf8f5); }
+.sp-thread .support-message { max-width: 78%; justify-self: start; border-radius: 12px 12px 12px 4px; }
+.sp-thread .support-message.mine { justify-self: end; border-radius: 12px 12px 4px 12px; }
+.sp-thread > form, .sp-thread > div:not(.sp-pane-head):not(.support-messages) { margin: 0; padding: 12px 18px; border-top: 1px solid var(--line); }
+.sp-thread > form textarea { min-height: 70px; }
+.sp-empty { display: grid; place-content: center; justify-items: center; gap: 8px; flex: 1; padding: 24px; color: var(--muted); text-align: center; }
+.sp-empty strong { color: var(--ink); font-size: 16px; }
+@media (max-width: 900px) { .sp-desk { grid-template-columns: minmax(0, 1fr); height: auto; } .sp-list { border-right: 0; border-bottom: 1px solid var(--line); } .sp-items { max-height: 320px; } .sp-thread .support-messages { max-height: 60vh; } }
 
 /* Notifications page. */
 .notification-list { display: grid; }
@@ -603,12 +677,15 @@ dialog.dialog::backdrop { background: rgb(16 24 40 / 45%); backdrop-filter: blur
 .notification-item.unread::before { content: ""; position: absolute; left: 13px; top: 18px; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
 .notification-item:not(.unread) strong { font-weight: 500; color: var(--muted); }
 /* Panels side by side: no stacking gap inside the grid, one after it. */
-.grid-2 > .panel + .panel, .grid-3 > .panel + .panel, .support-layout > .panel + .panel { margin-top: 0; }
+/* Panels side by side in a grid: no stacking gap (it pushed the right-hand one down). */
+.content-grid > .panel + .panel, .api-layout > .panel + .panel, .grid-2 > .panel + .panel, .grid-3 > .panel + .panel, .support-layout > .panel + .panel { margin-top: 0; }
 .grid-2 + .panel, .grid-3 + .panel { margin-top: 16px; }
 
 /* Dialog close (×): a full-size target in the corner. */
 .button.dialog-close { width: 36px; height: 36px; min-height: 36px; flex: none; align-self: flex-start; border-radius: 50%; margin: -6px -8px 0 0; color: var(--muted); }
 .button.dialog-close:hover { color: var(--ink); background: var(--surface-3); }
+/* In the side panel the close button keeps clear of the window's edge (its focus ring was cut off). */
+.drawer-head .button.dialog-close { margin: -4px 0 0 0; }
 .toast button { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; margin: -4px -6px -4px auto; border: 0; border-radius: 8px; background: none; color: inherit; opacity: .75; cursor: pointer; }
 .toast button:hover { opacity: 1; background: rgb(255 255 255 / 14%); }
 

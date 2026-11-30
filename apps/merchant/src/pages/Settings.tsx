@@ -1,5 +1,7 @@
 /**
- * Settings (merchant-bridge.js settingsRows / settingsAction, merchant-address.js, merchant-features.js):
+ * Settings: a section menu on the left (with each section's state), the chosen section's form on the right (in the
+ * page, not a popup), and what still needs doing above them. ?section=<id> opens a section.
+ * (merchant-bridge.js settingsRows / settingsAction, merchant-address.js, merchant-features.js):
  *   Corporate account      contact + structured business / pickup address (district › thana › area, map pin), pickup
  *                          contact, time and handover; an address change of an active account waits for approval
  *   Billing profile        → Balance
@@ -9,24 +11,28 @@
  *   Team & permissions     members (owners): invite, remove
  *   API & integrations     → API & Webhooks
  */
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { bdPhoneProblem } from "@delivery-fast/shared/dist/phone.js";
 import { api, ApiError, describe } from "@panel/lib/api";
 import { useAuth } from "@panel/lib/auth";
 import { when } from "@panel/lib/format";
-import { confirm, openCustom } from "@panel/ui/dialogs";
+import { confirm } from "@panel/ui/dialogs";
 import { Icon } from "@panel/ui/Icon";
-import { Button, PageHeading, Panel, Pill } from "@panel/ui/kit";
+import { Button, PageHeading, Pill } from "@panel/ui/kit";
 import { SearchSelect } from "@panel/ui/SearchSelect";
 import { Select } from "@panel/ui/Select";
 import { toast } from "@panel/ui/toast";
 import { useMerchant, type Merchant } from "@/lib/merchant";
 import { useCatalog, type Catalog } from "@/lib/catalog";
 import { phoneText } from "@/lib/text";
+import "./settings.css";
+
+/** The section forms were dialogs: in the page, "Close" has nothing to close (hidden) and "Cancel" starts over. */
+const InPage = createContext(false);
 
 const KYC_STATUS: Record<string, string> = { NOT_SUBMITTED: "Not submitted", PENDING: "Under review", APPROVED: "Verified", REJECTED: "Not approved" };
 const TIMES: Record<string, string> = { MORNING: "Morning (9am–12pm)", MIDDAY: "Midday (12pm–3pm)", AFTERNOON: "Afternoon (3pm–6pm)" };
@@ -36,65 +42,143 @@ const PAYOUT_LABEL: Record<string, string> = { BKASH: "bKash", NAGAD: "Nagad", B
 const dateOnly = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—");
 type M = Merchant & Record<string, unknown>;
 
+type SectionId = "profile" | "payout" | "billing" | "package" | "verification" | "notifications" | "team" | "api";
+
 export default function Settings() {
   const m = useMerchant();
   const mm = m.merchant as M;
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const members = useQuery({ queryKey: ["m", "members"], enabled: m.isOwner, queryFn: () => api<{ items: Member[] }>(`/merchants/me/members?limit=100${m.q("&")}`).then(r => r.items) });
   const keys = useQuery({ queryKey: ["m", "api-keys"], enabled: m.isOwner, queryFn: () => api<{ items: { revokedAt?: string | null }[] }>(`/merchants/me/api-keys?limit=200${m.q("&")}`).then(r => r.items) });
   const hooks = useQuery({ queryKey: ["m", "webhooks"], enabled: m.isOwner, queryFn: () => api<{ items: unknown[] }>(`/merchants/me/webhooks${m.q()}`).then(r => r.items) });
   const pkg = useQuery({ queryKey: ["m", "package"], queryFn: () => api<{ package?: { name: string; version: number; isDefault?: boolean } }>("/packages/me").catch(() => null) });
   const pk = pkg.data?.package;
   const pickup = mm.pickup as { zone?: string } | undefined;
-  const hub = mm.pickupHub as { name: string } | null | undefined;
   const kyc = mm.kyc;
   const activeKeys = keys.data ? keys.data.filter(k => !k.revokedAt).length : 0;
-  const owner = (what: string, run: () => unknown) => () => (m.isOwner ? run() : toast(`Only workspace owners can ${what}.`));
   const payout = mm.payoutAccount as { method: string; accountNumber: string; accountName: string } | null | undefined;
-  const rows: [string, string, string, () => unknown][] = [
-    [m.doc ? "Corporate account" : "Store profile", `${mm.name} · ${mm.addressComplete === false ? `${mm.pickupArea}, ${mm.pickupDistrict} · complete your address` : `${pickup?.zone || mm.pickupArea}, ${mm.pickupDistrict}${hub ? ` · hub ${hub.name}` : ""}`}`, dateOnly(mm.updatedAt as string), owner("change the profile", () => openCustom(close => <Profile close={() => close()} />, "wide"))],
+  const addressMissing = mm.addressComplete === false;
+  const kycDone = kyc?.status === "APPROVED";
+
+  // Each section: its name, the one line under it in the menu, and (optionally) a warning tone when it needs doing.
+  const sections: { id: SectionId; group: string; label: string; line: string; todo?: boolean }[] = [
+    { id: "profile", group: "Account", label: m.doc ? "Corporate account" : "Store profile", line: addressMissing ? "Address to complete" : `${pickup?.zone || mm.pickupArea}, ${mm.pickupDistrict}`, todo: addressMissing },
     m.doc
-      ? ["Billing profile", "Monthly consolidated invoices · due 15 days after issue", "—", () => navigate("/balance")]
-      : ["Payout account", payout ? `${PAYOUT_LABEL[payout.method] || payout.method} · ••••${String(payout.accountNumber).slice(-4)} · ${payout.accountName}` : "Not set · add one to receive COD payouts", "—", owner("change the payout account", () => openCustom(close => <Payout close={() => close()} />))],
-    ["Service package", pk ? `${pk.name} · version ${pk.version}${pk.isDefault ? " (default)" : ""}` : "Your service package", "—", () => toast("Service packages are assigned by Delivery Fast. Contact your account manager to change your package.")],
-    ["Business verification", `${KYC_STATUS[kyc?.status ?? ""] || "Not submitted"}${kyc?.status === "REJECTED" && kyc.rejectionReason ? ` · ${kyc.rejectionReason}` : " · trade license, owner NID and payout proof"}`, dateOnly(kyc?.reviewedAt || kyc?.submittedAt), () => openCustom(close => <Kyc close={() => close()} />, "wide")],
-    ["Notification settings", `SMS updates to ${phoneText(mm.contactPhone as string)} · choose which messages you get`, "—", () => void openNotifications(mm.contactPhone as string)],
-    ["Team & permissions", members.data ? `${members.data.length} team member${members.data.length === 1 ? "" : "s"} · ${new Set(members.data.map(x => x.role)).size} role(s)` : m.isOwner ? "Loading…" : "Managed by workspace owners", "—", owner("manage the team", () => openCustom(close => <Team close={() => close()} />, "wide"))],
-    ["API & integrations", keys.data || hooks.data ? `${activeKeys} active API key${activeKeys === 1 ? "" : "s"} · ${hooks.data?.length ?? 0} webhook${hooks.data?.length === 1 ? "" : "s"}` : "API keys and webhooks", "—", () => navigate("/api-and-webhooks")],
+      ? { id: "billing", group: "Account", label: "Billing", line: "Monthly invoices" }
+      : { id: "payout", group: "Account", label: "Payout account", line: payout ? `${PAYOUT_LABEL[payout.method] || payout.method} ••••${String(payout.accountNumber).slice(-4)}` : "Not set", todo: !payout },
+    { id: "verification", group: "Account", label: "Business verification", line: KYC_STATUS[kyc?.status ?? ""] || "Not submitted", todo: !kycDone && kyc?.status !== "PENDING" },
+    { id: "package", group: "Account", label: "Service package", line: pk ? pk.name : "Assigned by Delivery Fast" },
+    { id: "notifications", group: "Preferences", label: "Notifications", line: "SMS and email you get" },
+    { id: "team", group: "Preferences", label: "Team & permissions", line: members.data ? `${members.data.length} member${members.data.length === 1 ? "" : "s"}` : m.isOwner ? "" : "Owners only" },
+    { id: "api", group: "Preferences", label: "API & integrations", line: keys.data || hooks.data ? `${activeKeys} key${activeKeys === 1 ? "" : "s"} · ${hooks.data?.length ?? 0} webhook${hooks.data?.length === 1 ? "" : "s"}` : "Keys and webhooks" },
   ];
+  const wanted = params.get("section") as SectionId | null;
+  const current = sections.find(x => x.id === wanted) ?? sections[0];
+  const go = (id: SectionId) => setParams(p => (p.set("section", id), p), { replace: true });
+  // "Cancel" and a save start the form over (a new key remounts it with the saved values).
+  const [version, setVersion] = useState(0);
+  const reset = () => setVersion(v => v + 1);
+  const todos = sections.filter(x => x.todo);
+  const ownerOnly = (what: string, body: ReactNode) =>
+    m.isOwner ? body : <Info title={current.label} text={`Only workspace owners can ${what}. Ask an owner of ${mm.name} if something needs changing.`} />;
+
+  let pane: ReactNode;
+  switch (current.id) {
+    case "profile":
+      pane = ownerOnly("change the profile", <Profile close={reset} />);
+      break;
+    case "payout":
+      pane = ownerOnly("change the payout account", <Payout close={reset} />);
+      break;
+    case "billing":
+      pane = <Info title="Billing" text="Delivery charges are billed once a month in one invoice, due 15 days after it is issued. Bills, payments and statements are on Balance." action={<Button variant="primary" onClick={() => navigate("/balance")}>Open Balance</Button>} />;
+      break;
+    case "package":
+      pane = (
+        <Info
+          title="Service package"
+          text={`${pk ? `${pk.name} · version ${pk.version}${pk.isDefault ? " (the default plan)" : ""}. ` : ""}Delivery Fast assigns your package; to change it, ask your account manager or open a support ticket.`}
+          action={<Button variant="primary" onClick={() => navigate("/services-and-pricing")}>See what it includes</Button>}
+        />
+      );
+      break;
+    case "verification":
+      pane = <Kyc close={reset} />;
+      break;
+    case "notifications":
+      pane = <Notifications contactPhone={String(mm.contactPhone ?? "")} close={reset} />;
+      break;
+    case "team":
+      pane = ownerOnly("manage the team", <Team close={reset} />);
+      break;
+    case "api":
+      pane = (
+        <Info
+          title="API & integrations"
+          text={keys.data || hooks.data ? `${activeKeys} active API key${activeKeys === 1 ? "" : "s"} and ${hooks.data?.length ?? 0} webhook${hooks.data?.length === 1 ? "" : "s"}. Create keys, set up webhooks and read the documentation on API & Webhooks.` : "Create API keys, set up webhooks and read the documentation on API & Webhooks."}
+          action={<Button variant="primary" onClick={() => navigate("/api-and-webhooks")}>Open API & Webhooks</Button>}
+        />
+      );
+      break;
+  }
+
   return (
     <>
-      <PageHeading eyebrow={m.doc ? "Banking & Financial workspace" : "Merchant workspace"} title="Settings" subtitle={m.doc ? "Configure corporate billing, branch access, notifications, and integrations." : "Configure your store, delivery preferences, team, and notifications."} />
-      <Panel title="Settings list" subtitle="Live data">
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Setting</th>
-                <th>Details</th>
-                <th>Updated</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(([name, details, updated, run]) => (
-                <tr key={name}>
-                  <td className="strong">{name}</td>
-                  <td>{details}</td>
-                  <td className="nowrap">{updated}</td>
-                  <td>
-                    <Button size="sm" onClick={() => void run()}>
-                      Manage
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <PageHeading title="Settings" subtitle={m.doc ? "Your corporate account, billing, team and notifications." : "Your store, payouts, team and notifications."} />
+      {todos.length ? (
+        <div className="callout warn settings-todo">
+          <strong>To finish setting up:</strong>
+          {todos.map(t => (
+            <button key={t.id} type="button" className="link-button" onClick={() => go(t.id)}>
+              {t.id === "profile" ? "complete your address" : t.id === "payout" ? "add a payout account" : "verify your business"}
+            </button>
+          ))}
         </div>
-      </Panel>
+      ) : null}
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Settings sections">
+          {sections.map((x, i) => (
+            <div key={x.id} style={{ display: "contents" }}>
+              {i === 0 || sections[i - 1].group !== x.group ? <div className="settings-group">{x.group}</div> : null}
+              <button type="button" className={`settings-item${x.id === current.id ? " on" : ""}`} aria-current={x.id === current.id ? "page" : undefined} onClick={() => go(x.id)}>
+                <span className="settings-label">{x.label}</span>
+                {x.line ? <small className={x.todo ? "todo" : ""}>{x.line}</small> : null}
+              </button>
+            </div>
+          ))}
+        </nav>
+        <section className="panel settings-pane" key={`${current.id}-${version}`}>
+          <InPage.Provider value={true}>{pane}</InPage.Provider>
+        </section>
+      </div>
     </>
   );
+}
+
+/** A section that is a note and a link (billing, package, API), in the same head / body as the forms. */
+function Info({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
+  return (
+    <>
+      <div className="dialog-head">
+        <div>
+          <h2>{title}</h2>
+        </div>
+      </div>
+      <div className="dialog-body">
+        <p style={{ margin: 0, maxWidth: 640 }}>{text}</p>
+        {action ? <div style={{ marginTop: 14 }}>{action}</div> : null}
+      </div>
+    </>
+  );
+}
+
+/** Notification settings: the preferences are loaded first (no account preferences: where delivery SMS go). */
+function Notifications({ contactPhone, close }: { contactPhone: string; close: () => void }) {
+  const prefs = useQuery({ queryKey: ["me", "notification-preferences"], queryFn: () => api<Prefs>("/me/notification-preferences"), retry: false });
+  if (prefs.data) return <PrefsForm prefs={prefs.data} close={close} />;
+  const missing = prefs.error instanceof ApiError && prefs.error.status === 404;
+  return <Info title="Notifications" text={prefs.isLoading ? "Loading…" : missing ? `Delivery SMS go to ${phoneText(contactPhone)}. Change the contact phone in the profile.` : describe(prefs.error)} />;
 }
 
 // ───────────── Corporate account ─────────────
@@ -473,6 +557,7 @@ interface Member {
 }
 
 function Team({ close }: { close: () => void }) {
+  const inPage = useContext(InPage);
   const m = useMerchant();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -563,7 +648,8 @@ function Team({ close }: { close: () => void }) {
             </tbody>
           </table>
         </div>
-        <div className="form-grid" style={{ marginTop: 14 }}>
+        <h3 style={{ margin: "18px 0 0", fontSize: 14 }}>Invite a team member</h3>
+        <div className="form-grid" style={{ marginTop: 10 }}>
           <label className="field">
             <span>Name</span>
             <input className="input" maxLength={120} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
@@ -582,9 +668,11 @@ function Team({ close }: { close: () => void }) {
         </div>
       </div>
       <div className="dialog-foot">
+{inPage ? null : (
         <button type="button" className="button" onClick={close}>
           Close
         </button>
+        )}
         <button type="submit" className="button primary" disabled={busy} aria-busy={busy || undefined}>
           Invite member
         </button>
@@ -606,6 +694,7 @@ interface KycView {
 }
 
 function Kyc({ close }: { close: () => void }) {
+  const inPage = useContext(InPage);
   const m = useMerchant();
   const kyc = useQuery({ queryKey: ["m", "kyc"], queryFn: () => api<KycView>(`/merchants/me/kyc${m.q()}`) });
   const [busy, setBusy] = useState("");
@@ -731,9 +820,11 @@ function Kyc({ close }: { close: () => void }) {
         {m.isOwner ? null : <p className="faint">Only workspace owners can upload documents.</p>}
       </div>
       <div className="dialog-foot">
+{inPage ? null : (
         <button type="button" className="button" onClick={close}>
           Close
         </button>
+        )}
         {m.isOwner && k?.canSubmit ? (
           <Button
             variant="primary"
@@ -760,17 +851,6 @@ function Kyc({ close }: { close: () => void }) {
 
 interface Prefs {
   events: { event: string; label: string; group: string; channels: Record<string, { enabled: boolean; locked?: boolean; available?: boolean }> }[];
-}
-
-async function openNotifications(contactPhone: string) {
-  let prefs: Prefs;
-  try {
-    prefs = await api<Prefs>("/me/notification-preferences");
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return toast(`Delivery SMS go to ${contactPhone}. Change the contact phone in the profile.`);
-    return toast(describe(e), "bad");
-  }
-  await openCustom(close => <PrefsForm prefs={prefs} close={() => close()} />, "wide");
 }
 
 function PrefsForm({ prefs, close }: { prefs: Prefs; close: () => void }) {

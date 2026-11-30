@@ -102,7 +102,7 @@ export default function Balance() {
   const [stmt, setStmt] = useState({ from: monthStart(), to: today() });
   const a = account.data;
 
-  const heading = <PageHeading eyebrow="Money" title="Balance" subtitle={(account.data?.kind ?? (m.doc ? "FINANCIAL" : "ECOMMERCE")) === "FINANCIAL" ? "Your delivery charges, bills and payments." : "Your COD: where it is, what's ready and what's been paid to you."} />;
+  const heading = <PageHeading title="Balance" subtitle={(account.data?.kind ?? (m.doc ? "FINANCIAL" : "ECOMMERCE")) === "FINANCIAL" ? "Your delivery charges, bills and payments." : "Your COD: where it is, what's ready and what's been paid to you."} />;
   if (!m.isOwner)
     return (
       <>

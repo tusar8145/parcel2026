@@ -65,7 +65,6 @@ export default function Notifications() {
   return (
     <>
       <PageHeading
-        eyebrow="Your inbox"
         title="Notifications"
         subtitle="Updates for you: parcels, tickets, approvals and alerts. Click one to open it."
         actions={

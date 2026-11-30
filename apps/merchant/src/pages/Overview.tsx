@@ -1,9 +1,9 @@
 /**
- * Overview (banking-merchant/01.js dashboard + merchant-bridge.js patchDashboard / patchPeriodDashboard), from
- * GET /merchants/me/stats with the period (This month by default, remembered; Today / week / month / custom):
- *   - eight cards for the period (booked, delivered, returned, success; charges, unbilled now, picked up, in transit now)
- *   - "Document volume & delivery charges": per hour / day / month vs. the previous period
- *   - "Document delivery overview": live now, not affected by the period
+ * Overview, from GET /merchants/me/stats with the period (This month by default, remembered; Today / week / month / custom):
+ *   - four cards: booked, delivered (with the success rate), the money (E-commerce: COD collected, payable and paid out;
+ *     Banking & Financial: what waits for the monthly bill) and what needs attention now
+ *   - "Orders & sales" / "Document volume": per hour / day / month vs. the previous period
+ *   - "Delivery overview": live now, not affected by the period
  *   - Recent delivery requests and Recent activity (the newest requests and their tracking events)
  */
 import { useQuery } from "@tanstack/react-query";
@@ -53,7 +53,6 @@ function trend(now: number, before: number | undefined) {
   const change = ((now - before) / before) * 100;
   return { text: `${change >= 0 ? "↑" : "↓"} ${Math.abs(change).toFixed(1)}%`, down: change < 0 };
 }
-const pts = (now: number | null, before: number | null | undefined) => (now === null || before === null || before === undefined ? null : { text: `${now >= before ? "↑" : "↓"} ${Math.abs(now - before).toFixed(1)} pts`, down: now < before });
 
 export default function Overview() {
   const m = useMerchant();
@@ -90,15 +89,10 @@ export default function Overview() {
             {greeting}, {String(user?.name || "").split(/\s+/)[0]} <span style={{ fontSize: 20 }}>{hour < 17 ? "☀️" : "🌙"}</span>
           </>
         }
-        subtitle={`${period.text} · ${doc ? "documents" : "orders"}, deliveries and COD in this period; "now" figures are live`}
+        subtitle={period.text}
         actions={
           <>
             <PeriodSelect period={period} />
-            {doc ? (
-              <Button icon="wallet" onClick={() => navigate("/balance")}>
-                Billing
-              </Button>
-            ) : null}
             <ImportButtons />
             <Button variant="primary" icon="plus" onClick={() => void openNewRequest(openParcel)}>
               {doc ? "New delivery request" : "Create order"}
@@ -106,56 +100,34 @@ export default function Overview() {
           </>
         }
       />
+      {/* Four cards: what was booked, what arrived, the money and what needs the merchant now. Returns, pickups and
+          payouts in detail are on Reports and Balance. */}
       <div className="metrics">
         {card(doc ? "Documents booked" : "Orders booked", num(r?.created), "box", r?.previous.created ? period.versus : period.words, r ? trend(r.created, r.previous.created) : null)}
-        {card("Delivered", num(r?.delivered), "truck", r?.previous.delivered ? period.versus : period.words, r ? trend(r.delivered, r.previous.delivered) : null)}
-        {card("Returned", num(r?.returned), "box", `${num(r?.cancelled)} cancelled · ${period.words}`)}
-        {card("Delivery success", pct(r?.deliverySuccessRate), "chart", "delivered vs. returned", r ? pts(r.deliverySuccessRate, r.previous.deliverySuccessRate) : null)}
-      </div>
-      <div className="metrics">
-        {doc ? (
-          <>
-            {card("Delivery charges", money(r?.deliveryCharges), "wallet", `documents booked ${period.words}`, r ? trend(r.deliveryCharges, r.previous.deliveryCharges) : null)}
-            {card("Unbilled charges", st?.money ? money(st.money.unbilled.charges) : "—", "wallet", st?.money ? "now · ready for monthly bill" : "visible to owners", st?.money ? { text: `${st.money.unbilled.parcels} consignment${st.money.unbilled.parcels === 1 ? "" : "s"}` } : null)}
-            {card("Picked up", num(r?.pickedUp), "pin", period.words)}
-          </>
-        ) : r?.money ? (
-          <>
-            {card("COD collected", money(r.money.codCollected), "wallet", `${r.money.collections} collection${r.money.collections === 1 ? "" : "s"} · ${period.words}`, trend(r.money.codCollected, r.previous.money?.codCollected))}
-            {card("Payable to you", money(r.money.payable), "wallet", `COD less ${money(r.money.chargesOnCollected)} charges`)}
-            {card("Paid out", money(r.money.paidOut), "check", `${r.money.payouts} payout${r.money.payouts === 1 ? "" : "s"} · ${period.words}`)}
-          </>
-        ) : (
-          <>
-            {card("Gross sales", money(r?.codValue), "wallet", `COD order value · ${period.words}`, r ? trend(r.codValue ?? 0, r.previous.codValue) : null)}
-            {card("Delivery charges", money(r?.deliveryCharges), "wallet", period.words)}
-            {card("Picked up", num(r?.pickedUp), "pin", period.words)}
-          </>
-        )}
-        {card("In transit", num(st?.parcels.inTransit), "truck", "now · live")}
+        {card("Delivered", num(r?.delivered), "truck", r?.deliverySuccessRate == null ? `${num(r?.returned)} returned` : `${pct(r.deliverySuccessRate)} success · ${num(r.returned)} returned`, r ? trend(r.delivered, r.previous.delivered) : null)}
+        {doc
+          ? st?.money
+            ? card("Waiting for the bill", money(st.money.unbilled.charges), "wallet", `${num(st.money.unbilled.parcels)} delivered · billed monthly`)
+            : card("Delivery charges", money(r?.deliveryCharges), "wallet", period.words, r ? trend(r.deliveryCharges, r.previous.deliveryCharges) : null)
+          : r?.money
+            ? card("COD collected", money(r.money.codCollected), "wallet", `${money(r.money.payable)} payable · ${money(r.money.paidOut)} paid out`, trend(r.money.codCollected, r.previous.money?.codCollected))
+            : card("Gross sales", money(r?.codValue), "wallet", `COD order value · ${period.words}`, r ? trend(r.codValue ?? 0, r.previous.codValue) : null)}
+        <Metric
+          label="Needs attention"
+          value={num(st?.parcels.needsAttention)}
+          icon="alert"
+          note={`now · ${num(st?.parcels.inTransit)} on the way`}
+          onClick={() => navigate(pathOf("All requests", m.doc))}
+        />
       </div>
       <div className="content-grid">
-        <Panel title={doc ? "Document volume & delivery charges" : "Orders & sales"} subtitle={r ? `${doc ? "Documents" : "Orders"} per ${r.series.bucket} · ${period.text} vs. the previous period` : doc ? "Corporate consignments across branches" : "Track your store performance over time"}>
+        <Panel title={doc ? "Document volume" : "Orders & sales"} subtitle={r ? `${doc ? "Documents" : "Orders"} per ${r.series.bucket} · vs. the previous period` : ""}>
           <div className="panel-body">{r ? <Chart series={r.series} /> : <div className="skeleton" style={{ height: 220 }} />}</div>
         </Panel>
-        <Panel title={doc ? "Document delivery overview" : "Delivery overview"} subtitle="Live now · not affected by the period">
+        <Panel title="Delivery overview" subtitle="Right now">
           <div className="panel-body">
-          <div className="dispatch-summary">
-            <div>
-              <strong>{num(st?.today.shipments)}</strong>
-              <span>{doc ? "Today's documents" : "Total shipments"}</span>
-            </div>
-            <div>
-              <strong>{num(st?.today.delivered)}</strong>
-              <span>{doc ? "Delivered" : "Completed today"}</span>
-            </div>
-            <div>
-              <strong>{num(st?.parcels.needsAttention)}</strong>
-              <span>{doc ? "Exceptions" : "Need attention"}</span>
-            </div>
-          </div>
           <div className="progress-label">
-            <span>Delivery completion</span>
+            <span>{`Delivered today: ${num(st?.today.delivered)} of ${num(st?.today.shipments)}`}</span>
             <strong>{Math.round(st?.today.completionRate ?? 0)}%</strong>
           </div>
           <div className="progress-track">
@@ -326,7 +298,7 @@ function Chart({ series }: { series: Series }) {
         <path d={path(series.current)} fill="none" stroke="var(--primary)" strokeWidth="2.5" />
         {series.labels.map((l, i) =>
           i % step === 0 || i === n - 1 ? (
-            <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--faint)">
+            <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="11" fill="var(--faint)">
               {l}
             </text>
           ) : null,

@@ -71,7 +71,6 @@ export default function Recipients() {
   return (
     <>
       <PageHeading
-        eyebrow={m.doc ? "Banking & Financial workspace" : "Merchant workspace"}
         title={m.doc ? "Recipients & branches" : "Customers"}
         subtitle={m.doc ? "Approved receiving parties and corporate branch locations." : "Your customer directory, delivery history, and contact details."}
         actions={

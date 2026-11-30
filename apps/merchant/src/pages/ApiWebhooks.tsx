@@ -9,7 +9,7 @@ import { api, describe } from "@panel/lib/api";
 import { when } from "@panel/lib/format";
 import { confirm, openCustom } from "@panel/ui/dialogs";
 import { Icon } from "@panel/ui/Icon";
-import { Button, Metric, PageHeading, Panel, Pill } from "@panel/ui/kit";
+import { Button, PageHeading, Panel, Pill } from "@panel/ui/kit";
 import { toast } from "@panel/ui/toast";
 import { useMerchant } from "@/lib/merchant";
 
@@ -70,6 +70,7 @@ export default function ApiWebhooks() {
   const keys = useQuery({ queryKey: ["m", "api-keys"], enabled: m.isOwner, queryFn: () => api<{ items: ApiKey[] }>(`/merchants/me/api-keys?limit=200${m.q("&")}`).then(r => r.items) });
   const hooks = useQuery({ queryKey: ["m", "webhooks"], enabled: m.isOwner, queryFn: () => api<{ items: Webhook[] }>(`/merchants/me/webhooks${m.q()}`).then(r => r.items) });
   const [revealed, setRevealed] = useState<Revealed | null>(null);
+  const [tab, setTab] = useState<"keys" | "webhooks" | "docs">("keys");
   const reload = () => qc.invalidateQueries({ queryKey: ["m"] });
   const base = `${location.origin}/api/v1`;
   const doc = m.doc;
@@ -128,19 +129,31 @@ export default function ApiWebhooks() {
     requested: `{"id":"…","event":"pickup.requested","createdAt":"2026-10-15T09:12:00.000Z","data":{"trackingId":"PP-261015-0001","merchantOrderRef":"${ref}","totalCharge":120}}`,
   };
 
+  const keyCount = activeKeys.length;
+  const hookCount = hooks.data?.length ?? 0;
   return (
     <>
-      <PageHeading eyebrow="Developer tools" title="API & Webhooks" subtitle={`Book parcels and track them from your ${doc ? "business systems" : "store"} with the Delivery Fast API.`} actions={<Pill tone={activeKeys.length ? "good" : undefined}>{activeKeys.length ? `${activeKeys.length} active API key${activeKeys.length === 1 ? "" : "s"}` : "No API keys yet"}</Pill>} />
-      <div className="metrics">
-        <Metric label="API version" value="v1" icon="settings" foot="Versioned REST API" note="stable" />
-        <Metric label="Authentication" value="Bearer" icon="users" foot="API key in Authorization header" note="HTTPS" />
-        <Metric label="Webhook signing" value="HMAC-SHA256" icon="bell" foot="Verify every event signature" note="signed" />
+      <PageHeading title="API & Webhooks" subtitle={`Connect your ${doc ? "business systems" : "store"}: book and track parcels with an API key, and get status updates on your server.`} />
+      {mm.status !== "ACTIVE" ? <div className="callout warn">Your account is still being reviewed: API keys work once it's approved.</div> : null}
+      <div className="seg-tabs" role="tablist" aria-label="API & Webhooks" style={{ marginBottom: 16 }}>
+        {(
+          [
+            ["keys", `API keys${keyCount ? ` (${keyCount})` : ""}`],
+            ["webhooks", `Webhooks${hookCount ? ` (${hookCount})` : ""}`],
+            ["docs", "Documentation"],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+            {l}
+          </button>
+        ))}
       </div>
-      <Panel title="API keys" subtitle={`Server-to-server credentials for ${mm.name} · ${mm.code}`} tools={<Pill tone={mm.status === "ACTIVE" ? "good" : "warn"}>{mm.status === "ACTIVE" ? "Active" : "Pending account approval"}</Pill>}>
-        <div className="panel-body">{!m.isOwner ? <p className="faint" style={{ margin: 0 }}>Only workspace owners can create and revoke API keys.</p> : keys.isError ? <p className="faint">{describe(keys.error)}</p> : <KeyForm kyc={mm.kyc?.status} onCreate={async body => {
-          const r = await act(() => api<{ name: string; key: string; message: string }>(`/merchants/me/api-keys${m.q()}`, { method: "POST", body }), r => `API key “${r.name}” created. Copy it now.`);
-          if (r) setRevealed({ kind: "key", label: `API key · ${r.name}`, value: r.key, message: r.message });
-        }} secret={secretBox("key")} />}</div>
+      {tab === "keys" ? (
+        <Panel title="API keys" subtitle="Server-to-server keys. Give each integration its own key with only the permissions it needs." tools={<span className="api-base">Base URL <code>{base}</code></span>}>
+          <div className="panel-body">{!m.isOwner ? <p className="faint" style={{ margin: 0 }}>Only workspace owners can create and revoke API keys.</p> : keys.isError ? <p className="faint">{describe(keys.error)}</p> : <KeyForm kyc={mm.kyc?.status} onCreate={async body => {
+            const r = await act(() => api<{ name: string; key: string; message: string }>(`/merchants/me/api-keys${m.q()}`, { method: "POST", body }), r => `API key “${r.name}” created. Copy it now.`);
+            if (r) setRevealed({ kind: "key", label: `API key · ${r.name}`, value: r.key, message: r.message });
+          }} secret={secretBox("key")} />}</div>
         {m.isOwner && !keys.isError ? (
           <div className="table-wrap">
             <table className="table">
@@ -200,29 +213,11 @@ export default function ApiWebhooks() {
             </table>
           </div>
         ) : null}
-      </Panel>
-      <div className="api-layout">
-        <Panel title="API reference" subtitle="REST over HTTPS · JSON request and response bodies" tools={<span className="pill info">Base URL · {base}</span>}>
-          <div className="panel-body form-grid">
-            <Code label="Authentication" code={"Authorization: Bearer YOUR_API_KEY\nContent-Type: application/json\nIdempotency-Key: unique-request-id"} />
-            <Code label={<>Book a {doc ? "document consignment" : "parcel"} <span className="pill good">POST /parcels · 201 Created</span></>} code={example.create} note="The server prices the parcel from your service package. Keep the Idempotency-Key stable when retrying: a repeat returns the original parcel. merchantOrderRef must be unique (409 if it was already booked)." />
-            <Code label={<>Get status and tracking history <span className="pill info">GET /parcels/{"{trackingId}"}</span></>} code={example.status} note="Includes status, charges, COD and the full event history." />
-            <Code label={<>List parcels <span className="pill info">GET /parcels</span></>} code={example.list} note="Newest first. Filter by status, q (tracking ID, order reference, name or phone), from and to; pass the returned nextCursor for the next page." />
-            <Code label={<>Cancel before pickup is confirmed <span className="pill info">POST /parcels/{"{trackingId}"}/cancel</span></>} code={example.cancel} />
-            <h3 className="field full" style={{ fontSize: 14, margin: "6px 0 0" }}>
-              Example responses
-            </h3>
-            <Code half label="Booked · 201 Created" code={`{"trackingId":"PP-261015-0001","status":"PENDING_CONFIRMATION","statusLabel":"Pending operations confirmation","charges":{"base":120,"weight":0,"service":0,"codFee":25,"discount":9.6,"total":135.4},"canCancel":true,…}`} />
-            <Code half label="List · 200 OK" code={`{"items":[{"trackingId":"PP-261015-0001","status":"OUT_FOR_DELIVERY",…}],"nextCursor":null}`} />
-            <Code half label="Validation error · 422" code={`{"error":{"code":"VALIDATION_FAILED","message":"Check the highlighted fields","details":[{"path":"recipient.phone","message":"…"}],"requestId":"…"}}`} />
-            <Code half label="Duplicate order · 409" code={`{"error":{"code":"DUPLICATE_ORDER_REF","message":"Order ORDER-1001 was already booked as PP-261015-0001","details":{"trackingId":"PP-261015-0001"},"requestId":"…"}}`} />
-            <p className="faint full" style={{ margin: 0 }}>
-              Every error has the same shape. Handle 401 (invalid or revoked key), 404 (unknown tracking ID), 409 (duplicate or idempotency conflict), 422 (validation and business rules), 429 (rate limit) and retry 5xx responses with the same Idempotency-Key.
-            </p>
-          </div>
         </Panel>
-        <Panel title="Webhooks" subtitle="Receive pickup and shipment status events." tools={<Pill tone={hooks.data?.length ? "good" : undefined}>{hooks.data?.length ? "Configured" : "Not configured"}</Pill>}>
-          <div className="panel-body">
+      ) : tab === "webhooks" ? (
+        <div className="api-layout">
+          <Panel title="Webhook endpoints" subtitle="Your server gets an event when a pickup or a parcel changes status. Up to 5 endpoints.">
+            <div className="panel-body">
             {!m.isOwner ? (
               <p className="faint" style={{ margin: 0 }}>
                 Only workspace owners can configure webhooks.
@@ -286,8 +281,10 @@ export default function ApiWebhooks() {
                 />
               </>
             )}
-            <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
-              <h3 style={{ margin: "0 0 7px", fontSize: 13 }}>Webhook delivery guidance</h3>
+            </div>
+          </Panel>
+          <Panel title="How deliveries work" subtitle={<>Every event is signed: verify <code>X-DeliveryFast-Signature</code>.</>}>
+            <div className="panel-body">
               <ul className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.7 }}>
                 <li>Respond with HTTP 2xx within 10 seconds; process work asynchronously.</li>
                 <li>
@@ -299,19 +296,44 @@ export default function ApiWebhooks() {
                 <li>Failed deliveries are retried with backoff; events may arrive out of order.</li>
                 <li>Return 2xx for events you safely ignore.</li>
               </ul>
+              <button type="button" className="link-button" style={{ marginTop: 10 }} onClick={() => setTab("docs")}>
+                Payload examples and signature check →
+              </button>
             </div>
-          </div>
-        </Panel>
-      </div>
-      <Panel title="Webhook payloads" subtitle="Every event shares one signed envelope.">
-        <div className="panel-body form-grid">
+          </Panel>
+        </div>
+      ) : (
+        <>
+          <Panel title="API reference" subtitle="REST over HTTPS with JSON bodies · API key in the Authorization header · versioned (v1)" tools={<span className="api-base">Base URL <code>{base}</code></span>}>
+            <div className="panel-body form-grid">
+            <Code label="Authentication" code={"Authorization: Bearer YOUR_API_KEY\nContent-Type: application/json\nIdempotency-Key: unique-request-id"} />
+            <Code label={<>Book a {doc ? "document consignment" : "parcel"} <code className="api-endpoint">POST /parcels · 201 Created</code></>} code={example.create} note="The server prices the parcel from your service package. Keep the Idempotency-Key stable when retrying: a repeat returns the original parcel. merchantOrderRef must be unique (409 if it was already booked)." />
+            <Code label={<>Get status and tracking history <code className="api-endpoint">GET /parcels/{"{trackingId}"}</code></>} code={example.status} note="Includes status, charges, COD and the full event history." />
+            <Code label={<>List parcels <code className="api-endpoint">GET /parcels</code></>} code={example.list} note="Newest first. Filter by status, q (tracking ID, order reference, name or phone), from and to; pass the returned nextCursor for the next page." />
+            <Code label={<>Cancel before pickup is confirmed <code className="api-endpoint">POST /parcels/{"{trackingId}"}/cancel</code></>} code={example.cancel} />
+            <h3 className="field full" style={{ fontSize: 14, margin: "6px 0 0" }}>
+              Example responses
+            </h3>
+            <Code half label="Booked · 201 Created" code={`{"trackingId":"PP-261015-0001","status":"PENDING_CONFIRMATION","statusLabel":"Pending operations confirmation","charges":{"base":120,"weight":0,"service":0,"codFee":25,"discount":9.6,"total":135.4},"canCancel":true,…}`} />
+            <Code half label="List · 200 OK" code={`{"items":[{"trackingId":"PP-261015-0001","status":"OUT_FOR_DELIVERY",…}],"nextCursor":null}`} />
+            <Code half label="Validation error · 422" code={`{"error":{"code":"VALIDATION_FAILED","message":"Check the highlighted fields","details":[{"path":"recipient.phone","message":"…"}],"requestId":"…"}}`} />
+            <Code half label="Duplicate order · 409" code={`{"error":{"code":"DUPLICATE_ORDER_REF","message":"Order ORDER-1001 was already booked as PP-261015-0001","details":{"trackingId":"PP-261015-0001"},"requestId":"…"}}`} />
+            <p className="faint full" style={{ margin: 0 }}>
+              Every error has the same shape. Handle 401 (invalid or revoked key), 404 (unknown tracking ID), 409 (duplicate or idempotency conflict), 422 (validation and business rules), 429 (rate limit) and retry 5xx responses with the same Idempotency-Key.
+            </p>
+            </div>
+          </Panel>
+          <Panel title="Webhook payloads" subtitle="Every event shares one envelope, signed with HMAC-SHA256.">
+            <div className="panel-body form-grid">
           <Code half label="Shipment status update event" code={example.webhook} />
           <div className="field">
             <Code bare label="Pickup requested event (body)" code={example.requested} />
             <Code bare label="Verifying the signature" code={example.verify} />
           </div>
-        </div>
-      </Panel>
+            </div>
+          </Panel>
+        </>
+      )}
     </>
   );
 }
@@ -414,6 +436,7 @@ function HookForm({ more, onSave }: { more: boolean; onSave: (body: { url: strin
       </label>
       <fieldset style={{ border: 0, padding: 0, margin: "14px 0" }}>
         <legend style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Subscribe to events</legend>
+        <div className="hook-events">
         {WEBHOOK_EVENTS.map(name => (
           <label key={name} className="row muted" style={{ gap: 8, margin: "8px 0", fontSize: 13 }}>
             <input
@@ -431,6 +454,7 @@ function HookForm({ more, onSave }: { more: boolean; onSave: (body: { url: strin
             <code>{name}</code>
           </label>
         ))}
+        </div>
       </fieldset>
       <button type="submit" className="button primary">
         Save webhook

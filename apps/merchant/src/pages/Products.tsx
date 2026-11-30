@@ -103,7 +103,6 @@ export default function Products() {
   return (
     <>
       <PageHeading
-        eyebrow={doc ? "Banking & Financial workspace" : "Merchant workspace"}
         title={doc ? "Product catalogue" : "Products"}
         subtitle={doc ? "Approved document classes and secure handling requirements for your account." : "Keep your catalogue and shipping-ready inventory up to date."}
         actions={

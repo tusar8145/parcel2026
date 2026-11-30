@@ -1,11 +1,12 @@
 /**
- * The parcel side drawer (shared/merchant-parcel.js), on ?parcel=<trackingId> anywhere in the panel. GET /parcels/:id
- * gives the merchant view: public tracking events only, no staff notes or rider details (except the package's
- * "Share rider phone" on the delivery day). Sections in the classic order: actions, needs info, failed delivery,
- * live rider location, where is it now, recipient, shipment, price, Hub Pickup, return, proof of delivery,
- * messages, support, status timeline. Esc closes; live parcel events refresh it.
+ * The parcel side drawer (shared/merchant-parcel.js), on ?parcel=<trackingId> anywhere in the panel, and (`wide`) the
+ * search window's parcel view. GET /parcels/:id gives the merchant view: public tracking events only, no staff notes,
+ * hub work or rider details (except the package's "Share rider phone" on the delivery day). Sections: actions, needs
+ * info, failed delivery, live rider location, where is it now, recipient, shipment, price, Hub Pickup, return, proof of
+ * delivery, messages to the merchant and their customer, support, status timeline. Esc closes; live parcel events
+ * refresh it.
  */
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, describe } from "@panel/lib/api";
@@ -80,12 +81,13 @@ export default function ParcelDrawer() {
   if (!id) return null;
   return (
     <aside className="drawer" role="dialog" aria-modal="false" aria-labelledby="drawerTitle">
-      <Content key={id} id={id.toUpperCase()} close={close} closeRef={closeRef} />
+      <ParcelContent key={id} id={id.toUpperCase()} close={close} closeRef={closeRef} />
     </aside>
   );
 }
 
-function Content({ id, close, closeRef }: { id: string; close: () => void; closeRef: React.RefObject<HTMLButtonElement | null> }) {
+/** The parcel's details: the side panel's content, or (`wide`) the search window's, in columns under the tracking steps. */
+export function ParcelContent({ id, close, closeRef, wide = false }: { id: string; close: () => void; closeRef: React.RefObject<HTMLButtonElement | null>; wide?: boolean }) {
   const m = useMerchant();
   const navigate = useNavigate();
   const q = useQuery({
@@ -122,7 +124,7 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
   if (q.isError)
     return (
       <>
-        {head}
+        {wide ? null : head}
         <div className="drawer-body">
           <div className="callout bad">{q.error instanceof ApiError && q.error.status === 404 ? `No parcel ${id} in your account.` : describe(q.error)}</div>
         </div>
@@ -131,7 +133,7 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
   if (!p)
     return (
       <>
-        {head}
+        {wide ? null : head}
         <div className="drawer-body">
           <div className="stack">
             <span className="skeleton" style={{ width: "60%" }} />
@@ -164,10 +166,7 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
   const firstMile = p.service?.firstMileLabel || (p.intake === "DROP_OFF" ? "Drop at hub" : "Rider pickup");
   const returnStage = info?.receivedAt ? "Received by you" : p.status === "RETURNED" ? "Returned · confirm you received it" : p.status === "RETURN_SCHEDULED" ? (info?.onReturnRun ? "On a return run" : "Return scheduled") : "Return requested";
 
-  return (
-    <>
-      {head}
-      <div className="drawer-body">
+  const actions = (
         <Section title="Actions">
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {p.incomplete && EDITABLE_INCOMPLETE.includes(p.status) ? (
@@ -202,20 +201,26 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
             ) : null}
           </div>
         </Section>
+  );
+  const alerts = (
+    <>
         {p.incomplete ? <div className="callout warn">{`Needs info: missing ${(p.missingLabels || []).join(", ")}. It won't go out for delivery until the recipient's name, phone, address and destination are filled in.`}</div> : null}
         {p.failedAttempts && !["DELIVERED", "PICKUP_CANCELLED"].includes(p.status) ? (
           <div className="callout bad">
             {`Delivery failed ×${p.failedAttempts}${p.returnedAfterFailure ? `, back at ${p.currentHub?.name || "the hub"}` : p.status === "RETRY_SCHEDULED" ? ", another attempt is scheduled" : ""}${p.lastFailedAttempt?.reason ? ` · Last reason: ${p.lastFailedAttempt.reason}${p.lastFailedAttempt.at ? ` (${when(p.lastFailedAttempt.at)})` : ""}` : ""}`}
           </div>
         ) : null}
-        <Live p={p} />
-        {p.status !== "PICKUP_CANCELLED" ? (
+    </>
+  );
+  const where =
+        p.status !== "PICKUP_CANCELLED" ? (
           <Section title="Where is it now">
             <Suspense fallback={<span className="faint">Finding the parcel…</span>}>
               <PositionMap trackingId={p.trackingId} status={`${p.status}:${p.updatedAt}`} />
             </Suspense>
           </Section>
-        ) : null}
+        ) : null;
+  const recipient = (
         <Section title="Recipient">
           <KV
             rows={[
@@ -227,11 +232,13 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
             ]}
           />
         </Section>
+  );
+  const shipment = (
         <Section title="Shipment">
           <KV
             rows={[
               ["Order ref", p.merchantOrderRef],
-              [doc ? "Document" : "Product", p.product || p.contents || TYPE_LABEL[p.type] || ""],
+              [doc ? "Document" : "Product", p.product || p.contents || ""],
               ["Type", TYPE_LABEL[p.type] || p.type],
               ["Weight", !doc && p.weightKg != null ? `${p.weightKg} kg` : ""],
               ["Packaging", p.packaging],
@@ -251,7 +258,8 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
             ]}
           />
         </Section>
-        {p.chargesOff ? null : (
+  );
+  const price = p.chargesOff ? null : (
         <Section title="Price">
           <div className="price-lines">
             {lines.map(l => (
@@ -266,8 +274,8 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
             </div>
           </div>
         </Section>
-        )}
-        {p.collect ? (
+  );
+  const collect = p.collect ? (
           <Section title="Hub Pickup">
             <KV
               rows={[
@@ -279,8 +287,8 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
               ]}
             />
           </Section>
-        ) : null}
-        {info || ["RETURN_SCHEDULED", "RETURNED"].includes(p.status) ? (
+        ) : null;
+  const returned = info || ["RETURN_SCHEDULED", "RETURNED"].includes(p.status) ? (
           <Section title="Return">
             <KV
               rows={[
@@ -292,11 +300,13 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
               ]}
             />
           </Section>
-        ) : null}
-        <Proof p={p} />
+        ) : null;
+  const messages = (
         <Section title="Messages (SMS · email · push)">
           <MessagePlanView plan={p.messagePlan} booked={!!p.service} />
         </Section>
+  );
+  const support = (
         <Section title="Support">
           <Button
             size="sm"
@@ -309,6 +319,54 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
             Open a ticket about this parcel
           </Button>
         </Section>
+  );
+
+  // The search window: the tracking steps and history across the top, then three columns (as Courier Operations).
+  if (wide)
+    return (
+      <div className="drawer-body pd-wide">
+        <section className="pd-steps">
+          <h3 className="section-title">Tracking</h3>
+          <Steps p={p} />
+          <HistoryRows events={events} />
+        </section>
+        <div className="pd-col">
+          {actions}
+          {alerts}
+          <Live p={p} />
+          {where}
+          {price}
+        </div>
+        <div className="pd-col">
+          {recipient}
+          {shipment}
+        </div>
+        <div className="pd-col">
+          <Proof p={p} />
+          {collect}
+          {returned}
+          {messages}
+          {support}
+        </div>
+      </div>
+    );
+
+  return (
+    <>
+      {head}
+      <div className="drawer-body">
+        {actions}
+        {alerts}
+        <Live p={p} />
+        {where}
+        {recipient}
+        {shipment}
+        {price}
+        {collect}
+        {returned}
+        <Proof p={p} />
+        {messages}
+        {support}
         <Section title="Status timeline">
           {events.length ? (
             <ol className="timeline">
@@ -328,6 +386,83 @@ function Content({ id, close, closeRef }: { id: string; close: () => void; close
         </Section>
       </div>
     </>
+  );
+}
+
+type TrackEvent = NonNullable<Parcel["events"]>[number];
+
+/** The journey as steps (the search window's top card): booked, picked up, in transit, out for delivery, then the end. */
+const STEP_DEFS: { label: string; statuses: string[] }[] = [
+  { label: "Booked", statuses: ["PENDING_CONFIRMATION", "PICKUP_ASSIGNED", "PICKUP_CONFIRMED"] },
+  { label: "Picked up", statuses: ["PICKED_UP", "AT_HUB"] },
+  { label: "In transit", statuses: ["IN_TRANSIT"] },
+  { label: "Out for delivery", statuses: ["ASSIGNED", "OUT_FOR_DELIVERY", "RETRY_SCHEDULED", "READY_FOR_COLLECTION"] },
+];
+const at = (e: TrackEvent) => e.at || e.createdAt || "";
+function Steps({ p }: { p: Full }) {
+  const events = (p.events || []).filter(e => !e.internal).sort((x, y) => (at(x) < at(y) ? -1 : 1));
+  const first = (statuses: string[]) => events.find(e => statuses.includes(e.status || ""));
+  const end =
+    p.status === "RETURNED" || p.status === "RETURN_SCHEDULED"
+      ? { label: p.status === "RETURNED" ? "Returned" : "Returning", statuses: ["RETURN_SCHEDULED", "RETURNED"], tone: "warn" }
+      : p.status === "PICKUP_CANCELLED"
+        ? { label: "Cancelled", statuses: ["PICKUP_CANCELLED"], tone: "bad" }
+        : { label: "Delivered", statuses: ["DELIVERED"], tone: "good" };
+  const list = [...STEP_DEFS, end].map(d => ({ ...d, event: first(d.statuses) }));
+  // A step is done when it happened, or a later one did (e.g. no transit leg); the current status counts too.
+  let lastDone = -1;
+  list.forEach((d, i) => (d.event || d.statuses.includes(p.status)) && (lastDone = i));
+  return (
+    <ol className="pd-stepper">
+      {list.map((d, i) => {
+        const state = i < lastDone ? "done" : i === lastDone ? "current" : "todo";
+        return (
+          <li key={d.label} className={`pd-step ${state}${i === list.length - 1 && i === lastDone ? ` end-${(d as { tone?: string }).tone ?? "good"}` : ""}`}>
+            <span className="pd-dot">{state === "todo" ? i + 1 : "✓"}</span>
+            <span className="pd-step-label">{d.label}</span>
+            <small className="pd-step-time">{d.event ? when(at(d.event)) : ""}</small>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Every public tracking event, newest first: the latest one, the rest behind "View more". */
+function HistoryRows({ events }: { events: TrackEvent[] }) {
+  const [open, setOpen] = useState(false);
+  if (!events.length) return <p className="faint" style={{ margin: "12px 0 0" }}>No tracking events yet.</p>;
+  const row = (e: TrackEvent, i: number, latest = false) => (
+    <li key={i} className={latest ? "latest" : ""}>
+      <span className="pd-h-time">{when(at(e))}</span>
+      <span className="pd-h-dot" aria-hidden="true" />
+      <span className="pd-h-main">
+        <strong>{e.title}</strong>
+        {e.location || e.description ? <span className="pd-h-desc">{[e.location, e.description].filter(Boolean).join(" · ")}</span> : null}
+      </span>
+      <span className="pd-h-actor" />
+    </li>
+  );
+  const rest = events.slice(1);
+  return (
+    <div className="pd-history-box">
+      <ol className="pd-history">{row(events[0], 0, true)}</ol>
+      {rest.length ? (
+        <>
+          <div className={`pd-more${open ? " open" : ""}`} inert={!open}>
+            <ol className="pd-history pd-history-rest">{rest.map((e, i) => row(e, i + 1))}</ol>
+          </div>
+          <div className="pd-more-bar">
+            <button type="button" className="pd-more-btn" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+              {open ? "View less" : `View more (${rest.length})`}
+              <span className={`pd-more-chev${open ? " up" : ""}`} aria-hidden="true">
+                ⌄
+              </span>
+            </button>
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 

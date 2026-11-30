@@ -126,9 +126,198 @@ async function downloadAttachment(id: string) {
 
 /**
  * `inbox`: whether staff roles see the service-desk inbox here (Operations console: yes; the merchant panel: no,
- * everyone sees their own tickets). ?compose=1&subject=&category=&related=&message= opens the new-ticket form prefilled.
+ * everyone sees their own tickets, in the help-desk layout of Desk below). ?compose=1&subject=&category=&related=&message=
+ * opens the new-ticket form prefilled.
  */
 export default function Support({ inbox = true }: { inbox?: boolean } = {}) {
+  if (!inbox) return <Desk />;
+  return <Inbox />;
+}
+
+const DONE_LABELS = ["Resolved", "Closed"];
+type DeskFilter = "open" | "waiting" | "closed" | "all";
+const inFilter = (t: Ticket, f: DeskFilter) =>
+  f === "all" ? true : f === "waiting" ? t.statusLabel === "Waiting for requester" : f === "closed" ? DONE_LABELS.includes(t.statusLabel) : !DONE_LABELS.includes(t.statusLabel);
+const shortWhen = (iso: string) => {
+  const d = new Date(iso);
+  const today = new Date();
+  return d.toDateString() === today.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" });
+};
+
+/**
+ * The merchant panel's help desk (a customer portal, as standard service-desk software): the requester's tickets on the
+ * left (search, Open / Waiting for you / Closed / All), the chosen conversation on the right as a chat with the reply
+ * box at the foot, and "New ticket" opening its form in the right-hand pane.
+ */
+function Desk() {
+  const { user, hasRole } = useAuth();
+  const qc = useQueryClient();
+  const allowed = hasRole(...REQUESTER_ROLES);
+  const [params, setParams] = useSearchParams();
+  const prefill = params.get("compose") ? { subject: params.get("subject") || "", category: params.get("category") || "", relatedRef: params.get("related") || "", message: params.get("message") || "" } : null;
+  const [composing, setComposing] = useState(!!prefill);
+  const [filter, setFilter] = useState<DeskFilter>("open");
+  const [q, setQ] = useState("");
+  const tickets = useQuery({
+    queryKey: ["support", "tickets", user?.id],
+    queryFn: async () => (await fetchTickets()).filter(t => t.requester.id === user?.id),
+    enabled: allowed,
+    staleTime: 15_000,
+  });
+  useLive(["ticket.updated"], () => void qc.invalidateQueries({ queryKey: ["support"] }), { fallbackMs: 120_000 });
+  const all = useMemo(() => [...(tickets.data ?? [])].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)), [tickets.data]);
+  const count = (f: DeskFilter) => all.filter(t => inFilter(t, f)).length;
+  const text = q.trim().toLowerCase();
+  const list = all.filter(t => inFilter(t, filter) && (!text || [t.number, t.subject, t.category, t.relatedRef].some(v => String(v ?? "").toLowerCase().includes(text))));
+  const wanted = params.get("ticket")?.toUpperCase() || "";
+  const [selected, setSelected] = useState(wanted);
+  useEffect(() => {
+    if (wanted) {
+      setSelected(wanted);
+      setFilter("all");
+    }
+  }, [wanted]);
+  // Nothing chosen (or the chosen one filtered out): the first one shown.
+  useEffect(() => {
+    if (tickets.data && !composing && !list.some(t => t.number === selected)) setSelected(list[0]?.number ?? "");
+  }, [tickets.data, list, selected, composing]);
+  const ticket = all.find(t => t.number === selected) ?? null;
+  const open = (n: string) => {
+    setComposing(false);
+    setSelected(n);
+    if (params.has("ticket") || params.has("compose"))
+      setParams(
+        p => {
+          ["ticket", "compose", "subject", "category", "related", "message"].forEach(k => p.delete(k));
+          return p;
+        },
+        { replace: true },
+      );
+  };
+  const changed = (detail?: Detail | null) => {
+    if (detail) {
+      qc.setQueryData(["support", "ticket", detail.number], detail);
+      setComposing(false);
+      setFilter(f => (inFilter(detail, f) ? f : "all"));
+      setSelected(detail.number);
+    }
+    void qc.invalidateQueries({ queryKey: ["support", "tickets"] });
+  };
+  const heading = (
+    <PageHeading
+      title="Support"
+      subtitle="Ask Delivery Fast for help and follow your requests here."
+      actions={
+        allowed ? (
+          <Button variant="primary" icon="plus" onClick={() => setComposing(true)}>
+            New ticket
+          </Button>
+        ) : null
+      }
+    />
+  );
+  if (!allowed)
+    return (
+      <>
+        {heading}
+        <Panel>
+          <Empty title="Not available">Your account can't open support tickets. Contact your account owner.</Empty>
+        </Panel>
+      </>
+    );
+  const waiting = count("waiting");
+  return (
+    <>
+      {heading}
+      {waiting ? (
+        <div className="callout warn" style={{ marginBottom: 12 }}>
+          <span>
+            {`${waiting} ticket${waiting === 1 ? " is" : "s are"} waiting for your reply. `}
+            <button type="button" className="link-button" onClick={() => setFilter("waiting")}>
+              Show {waiting === 1 ? "it" : "them"}
+            </button>
+          </span>
+        </div>
+      ) : null}
+      <section className="panel sp-desk">
+        <aside className="sp-list" aria-label="Your tickets">
+          <div className="sp-list-head">
+            <input className="input" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search tickets…" aria-label="Search tickets" />
+            <div className="sp-filters" role="group" aria-label="Show">
+              {(
+                [
+                  ["open", "Open"],
+                  ["waiting", "Waiting for you"],
+                  ["closed", "Closed"],
+                  ["all", "All"],
+                ] as const
+              ).map(([f, l]) => (
+                <button key={f} type="button" aria-pressed={filter === f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
+                  {l}
+                  <span>{tickets.data ? count(f) : ""}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="sp-items">
+            {tickets.isLoading ? (
+              <Loading rows={4} />
+            ) : tickets.error && !tickets.data ? (
+              <Empty title="Couldn't load your tickets">{describe(tickets.error)}</Empty>
+            ) : list.length ? (
+              list.map(t => (
+                <button key={t.number} type="button" className={`sp-item${t.number === selected && !composing ? " on" : ""}${t.statusLabel === "Waiting for requester" ? " waiting" : ""}`} onClick={() => open(t.number)}>
+                  <span className="sp-item-top">
+                    <strong>{t.subject}</strong>
+                    <small>{shortWhen(t.updatedAt)}</small>
+                  </span>
+                  <span className="sp-item-preview">{t.lastMessage?.preview || t.category}</span>
+                  <span className="sp-item-meta">
+                    <span className={`pill ${tone(t.statusLabel)}`}>{t.statusLabel === "Waiting for requester" ? "Waiting for you" : t.statusLabel}</span>
+                    <small>{[t.number, t.relatedRef].filter(Boolean).join(" · ")}</small>
+                  </span>
+                </button>
+              ))
+            ) : (
+              <div className="sp-none">{all.length ? "No tickets here." : "No tickets yet."}</div>
+            )}
+          </div>
+        </aside>
+        <div className="sp-pane">
+          {composing ? (
+            <div className="sp-compose">
+              <div className="sp-pane-head">
+                <div>
+                  <h2>New ticket</h2>
+                  <p>Tell us what you need; Delivery Fast support replies here.</p>
+                </div>
+                {all.length ? (
+                  <Button size="sm" onClick={() => setComposing(false)}>
+                    Cancel
+                  </Button>
+                ) : null}
+              </div>
+              <Composer bare prefill={prefill} done={d => changed(d)} />
+            </div>
+          ) : ticket ? (
+            <Thread key={ticket.number} ticket={ticket} staff={false} changed={changed} desk />
+          ) : (
+            <div className="sp-empty">
+              <strong>{all.length ? "Choose a ticket" : "How can we help?"}</strong>
+              <span>{all.length ? "Pick a ticket on the left to read the conversation and reply." : "Open a ticket about a parcel, a payment, your account or anything else."}</span>
+              <Button variant="primary" icon="plus" onClick={() => setComposing(true)}>
+                New ticket
+              </Button>
+            </div>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Inbox() {
+  const inbox = true;
   const { user, hasRole } = useAuth();
   const qc = useQueryClient();
   const staff = inbox && hasRole(...STAFF_ROLES);
@@ -265,7 +454,7 @@ export default function Support({ inbox = true }: { inbox?: boolean } = {}) {
   );
 }
 
-function Composer({ done, prefill }: { done: (d: Detail) => void; prefill?: { subject: string; category: string; relatedRef: string; message: string } | null }) {
+function Composer({ done, prefill, bare = false }: { done: (d: Detail) => void; prefill?: { subject: string; category: string; relatedRef: string; message: string } | null; bare?: boolean }) {
   const [form, setForm] = useState({
     subject: prefill?.subject ?? "",
     category: prefill?.category && CATEGORIES.includes(prefill.category) ? prefill.category : CATEGORIES[0],
@@ -296,8 +485,7 @@ function Composer({ done, prefill }: { done: (d: Detail) => void; prefill?: { su
     }
   }
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }));
-  return (
-    <Panel title="New support ticket">
+  const body = (
       <form onSubmit={submit} style={{ padding: 16 }} noValidate>
         <div className="form-grid">
           <label className="field full">
@@ -346,12 +534,13 @@ function Composer({ done, prefill }: { done: (d: Detail) => void; prefill?: { su
           </Button>
         </div>
       </form>
-    </Panel>
   );
+  return bare ? body : <Panel title="New support ticket">{body}</Panel>;
 }
 
-function Thread({ ticket, staff, changed }: { ticket: Ticket; staff: boolean; changed: (d?: Detail | null) => void }) {
+function Thread({ ticket, staff, changed, desk = false }: { ticket: Ticket; staff: boolean; changed: (d?: Detail | null) => void; desk?: boolean }) {
   const { user } = useAuth();
+  const [, setParams] = useSearchParams();
   const qc = useQueryClient();
   const detail = useQuery({ queryKey: ["support", "ticket", ticket.number, ticket.updatedAt], queryFn: () => api<Detail>(`/support/tickets/${encodeURIComponent(ticket.number)}`), staleTime: 60_000 });
   const assignees = useQuery({ queryKey: ["support", "assignees"], queryFn: () => api<{ id: string; name: string }[]>("/support/assignees"), enabled: staff, staleTime: 10 * 60_000 });
@@ -433,15 +622,23 @@ function Thread({ ticket, staff, changed }: { ticket: Ticket; staff: boolean; ch
   const appLabels: Record<string, string> = { UNDER_REVIEW: "Start review", INFO_REQUESTED: "Request information", APPROVED: app?.kind === "RIDER" ? "Approve & create rider" : "Approve", REJECTED: "Reject" };
 
   return (
-    <div className="stack" style={{ padding: 16 }}>
-      <div className="stack" style={{ gap: 12 }}>
+    <div className={desk ? "sp-thread" : "stack"} style={desk ? undefined : { padding: 16 }}>
+      <div className={desk ? "sp-pane-head" : "stack"} style={desk ? undefined : { gap: 12 }}>
         <div style={{ minWidth: 0 }}>
-          <Pill tone={tone(status)}>{status}</Pill>
+          <Pill tone={tone(status)}>{status === "Waiting for requester" && desk ? "Waiting for you" : status}</Pill>
           <h2 style={{ margin: "6px 0 2px", fontSize: 17 }}>{ticket.subject}</h2>
           <p className="faint" style={{ margin: 0 }}>
             {ticket.number} · {ticket.requester.name}
             {staff && ticket.requester.phone ? ` · ${localPhone(ticket.requester.phone)}` : ""} · {ticket.category}
-            {ticket.relatedRef ? ` · ${ticket.relatedRef}` : ""}
+            {ticket.relatedRef && !desk ? ` · ${ticket.relatedRef}` : ""}
+            {ticket.relatedRef && desk ? (
+              <>
+                {" · "}
+                <button type="button" className="link-button" title="Open this parcel" onClick={() => setParams(p => (p.set("parcel", ticket.relatedRef!), p))}>
+                  {ticket.relatedRef}
+                </button>
+              </>
+            ) : null}
           </p>
           {staff && sla ? (
             <p style={{ margin: "4px 0 0", fontSize: 12.5, color: sla.state === "breached" ? "var(--bad)" : "var(--muted)" }}>
@@ -530,7 +727,7 @@ function Thread({ ticket, staff, changed }: { ticket: Ticket; staff: boolean; ch
               <article key={m.id} className={`support-message${mine ? " mine" : ""}${m.internal ? " internal" : ""}`}>
                 <div className="row" style={{ justifyContent: "space-between" }}>
                   <strong>
-                    {system ? "Delivery Fast support" : m.author.label}
+                    {desk && mine ? "You" : system ? "Delivery Fast support" : m.author.label}
                     {m.internal ? (
                       <em style={{ marginLeft: 6, fontSize: 11.5, color: "#8a5a00", fontStyle: "normal" }}>
                         Internal note

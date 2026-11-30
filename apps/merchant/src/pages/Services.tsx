@@ -20,6 +20,8 @@ import { useMerchant } from "@/lib/merchant";
 const tk = (n: unknown) => `৳${Math.round(Number(n || 0)).toLocaleString("en-US")}`;
 const signed = (n: number) => (n < 0 ? `−${tk(-n)}` : tk(n));
 const dateOnly = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+/** A real start date (the default plan carries 1 Jan 1970, i.e. "always"). */
+const realDate = (iso?: string | null) => (iso && new Date(iso).getFullYear() >= 2000 ? iso : null);
 
 interface Ch {
   available: boolean;
@@ -45,7 +47,8 @@ interface Plan {
   /** false: the plan charges nothing (no prices are shown). */
   chargesOn?: boolean;
   services: { title: string; hint: string; items: { code: string; label: string; detail: string; price?: string; included: boolean; always?: boolean }[] }[];
-  messages: { stages: string[]; parcel: Msg[]; support: Msg[]; account: Msg[]; productsWithoutMessages: string[] };
+  /** productsWithoutSms: products whose parcels get no SMS (their email still goes). */
+  messages: { stages: string[]; parcel: Msg[]; support: Msg[]; account: Msg[]; productsWithoutSms?: string[] };
   prices: {
     includedWeightKg?: number;
     routes: { tier: string; label?: string; amount?: number; example: string; types?: { type: string; label: string; amount: number }[] }[];
@@ -69,9 +72,8 @@ export default function Services() {
   const request = (name: string) => ask(`Add "${name}" to my plan`, `Please add "${name}" to our plan (${d?.package?.name || "current plan"}) and let us know the price.`);
   const heading = (
     <PageHeading
-      eyebrow="Merchant workspace"
       title="Services & pricing"
-      subtitle="What your plan includes, the messages we send and what you pay."
+      subtitle="Your plan, what it includes and what you pay."
       actions={<Button onClick={() => ask(`Question about my plan${d ? ` (${d.package.name})` : ""}`)}>Ask about my plan</Button>}
     />
   );
@@ -97,41 +99,21 @@ export default function Services() {
   const parcelOn = d.messages.parcel.filter(x => x.included && (x.channels.sms.on || x.channels.email.on)).length;
   const from = Math.min(...d.prices.routes.flatMap(r => (r.types ? r.types.map(t => t.amount) : [r.amount ?? 0])));
   const scheduled = d.scheduled[0];
+  const since = realDate(d.package.effectiveFrom);
   return (
     <>
       {heading}
       <div className="dfp">
-        <div className="dfp-hero">
-          <section className="dfp-card dfp-plan" aria-label="Your plan">
-            <div className="row" style={{ gap: 6 }}>
-              <span className="dfp-tag green">
-                <Icon name="check" size={13} /> Active plan
-              </span>
-              <span className="dfp-tag">{d.segmentLabel}</span>
-            </div>
+        {/* The plan in one card: its name, then the four things a merchant looks up most. */}
+        <section className="panel dfp-summary" aria-label="Your plan">
+          <div className="dfp-summary-plan">
+            <small>Your plan</small>
             <h2>{d.package.name}</h2>
-            <p>
-              {d.merchant.name} · {d.merchant.code}
-              {d.package.effectiveFrom ? ` · in force since ${dateOnly(d.package.effectiveFrom)}` : ""} · version {d.package.version}
-            </p>
-            {scheduled ? (
-              <div className="callout">
-                <span>
-                  Your plan changes to <b>{scheduled.name}</b> on {dateOnly(scheduled.effectiveFrom)}. Parcels booked before then keep today's prices.
-                </span>
-              </div>
-            ) : null}
-            {d.merchant.status !== "ACTIVE" ? <div className="callout">Your account is still being reviewed. This is the plan you'll book with once it's approved.</div> : null}
-            <p>Every parcel keeps the price it was booked with, even if your plan changes later.</p>
-            <button type="button" className="link-button" onClick={() => ask(`Question about my plan (${d.package.name})`)}>
-              Questions about your plan? Ask us →
-            </button>
-          </section>
-          <section className="dfp-stats" aria-label="At a glance">
-            <Stat label="Services in your plan" value={String(d.summary.included)} foot={d.summary.notIncluded ? `${d.summary.notIncluded} more available on request` : "Everything available"} />
-            <Stat label="Parcel messages on" value={String(parcelOn)} foot="SMS or email, to you or your customer" />
+            <p>{[d.segmentLabel, `version ${d.package.version}`, since ? `since ${dateOnly(since)}` : ""].filter(Boolean).join(" · ")}</p>
+          </div>
+          <dl className="dfp-facts">
             {d.chargesOn === false ? (
-              <Stat label="Delivery charge" value="None" foot="Your plan has no delivery charges" />
+              <Stat label="Delivery charge" value="None" foot="no delivery charges" />
             ) : (
               <>
                 <Stat label="Delivery from" value={tk(from)} foot={d.prices.includedWeightKg ? `per parcel, up to ${d.prices.includedWeightKg} kg` : "per parcel"} />
@@ -142,8 +124,18 @@ export default function Services() {
                 />
               </>
             )}
-          </section>
-        </div>
+            <Stat label="Services" value={`${d.summary.included}`} foot={d.summary.notIncluded ? `in your plan · ${d.summary.notIncluded} more on request` : "in your plan"} />
+            <Stat label="Parcel messages" value={String(parcelOn)} foot="switched on" />
+          </dl>
+        </section>
+        {scheduled ? (
+          <div className="callout info">
+            <span>
+              Your plan changes to <b>{scheduled.name}</b> on {dateOnly(scheduled.effectiveFrom)}. Parcels booked before then keep today's prices.
+            </span>
+          </div>
+        ) : null}
+        {d.merchant.status !== "ACTIVE" ? <div className="callout warn">Your account is still being reviewed. This is the plan you'll book with once it's approved.</div> : null}
         <div className="seg-tabs" role="tablist" aria-label="Plan details" style={{ justifySelf: "start" }}>
           {(
             [
@@ -167,10 +159,10 @@ export default function Services() {
 
 function Stat({ label, value, foot }: { label: string; value: string; foot: string }) {
   return (
-    <div className="dfp-stat">
-      <small>{label}</small>
-      <strong>{value}</strong>
-      <span>{foot}</span>
+    <div className="dfp-fact">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+      <small>{foot}</small>
     </div>
   );
 }
@@ -194,65 +186,84 @@ function Title({ title, text, tools }: { title: string; text: string; tools?: Re
   );
 }
 
+/** Every service in one list, grouped (Jira-style group rows): in the plan with its price, or "Request". */
 function ServicesTab({ d, request }: { d: Plan; request: (name: string) => void }) {
   const [filter, setFilter] = useState<"all" | "included" | "not">("all");
   const show = (i: { included: boolean }) => filter === "all" || (filter === "included" ? i.included : !i.included);
   const sections = d.services.filter(s => s.items.some(show));
   return (
-    <>
-      <Title
-        title="Your plan's services"
-        text="What you can choose when you book. Services that aren't in your plan don't appear in your order form, Excel template or API."
-        tools={
-          <div className="row" role="group" aria-label="Show" style={{ gap: 6 }}>
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h2 className="panel-title">What your plan includes</h2>
+          <p className="panel-subtitle">Only services in your plan appear in your order form, Excel template and API.</p>
+        </div>
+        <div className="tools">
+          <div className="seg-tabs" role="group" aria-label="Show">
             {(["all", "included", "not"] as const).map(f => (
-              <button key={f} type="button" className={`button sm${filter === f ? " primary" : ""}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {{ all: "All services", included: "In your plan", not: "Not in your plan" }[f]}
+              <button key={f} type="button" aria-pressed={filter === f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
+                {{ all: "All", included: "In your plan", not: "Not in your plan" }[f]}
               </button>
             ))}
           </div>
-        }
-      />
-      <div className="dfp-grid">
-        {sections.map(s => (
-          <div key={s.title} className="dfp-card">
-            <div className="dfp-svc-head">
-              <h4>{s.title}</h4>
-              <small>
-                {s.items.filter(i => i.included).length} of {s.items.length} in your plan
-              </small>
-            </div>
-            <p className="faint" style={{ margin: "-2px 0 6px" }}>
-              {s.hint}
-            </p>
-            {s.items.filter(show).map(i => (
-              <div key={i.code} className={`dfp-svc${i.included ? "" : " off"}`}>
-                {i.included ? <Ok /> : <No />}
-                <div className="dfp-svc-body">
-                  <div className="dfp-svc-name">
-                    {i.label} {i.always ? <span className="dfp-tag green">Always included</span> : i.included ? null : <span className="dfp-tag grey">Not in your plan</span>}
-                  </div>
-                  <div className="dfp-svc-detail">{i.detail}</div>
-                  {i.included && i.price ? <div className="dfp-svc-price">{i.price}</div> : null}
-                  {i.included ? null : (
-                    <div className="dfp-svc-price">
-                      <button type="button" className="link-button" onClick={() => request(i.label)}>
-                        Request this service
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        ))}
-        {!sections.length ? (
-          <div className="dfp-card">
-            <p className="faint">Nothing to show for this filter.</p>
-          </div>
-        ) : null}
+        </div>
       </div>
-    </>
+      <div className="table-wrap">
+        <table className="table dfp-svc-table">
+          <thead>
+            <tr>
+              <th>Service</th>
+              <th>Price</th>
+              <th />
+            </tr>
+          </thead>
+          {sections.map(s => (
+            <tbody key={s.title}>
+              <tr className="dfp-group">
+                <th colSpan={3}>
+                  {s.title}
+                  <small>{`${s.items.filter(i => i.included).length} of ${s.items.length} · ${s.hint}`}</small>
+                </th>
+              </tr>
+              {s.items.filter(show).map(i => (
+                <tr key={i.code} className={i.included ? "" : "off"}>
+                  <td>
+                    <span className="dfp-svc-line">
+                      {i.included ? <Ok /> : <No />}
+                      <span>
+                        <strong>{i.label}</strong>
+                        <span className="sub">{i.detail}</span>
+                      </span>
+                    </span>
+                  </td>
+                  <td className="dfp-svc-price">{i.included ? i.price || "—" : "—"}</td>
+                  <td className="dfp-svc-state">
+                    {i.always ? (
+                      <span className="pill good">Always included</span>
+                    ) : i.included ? (
+                      <span className="pill good">In your plan</span>
+                    ) : (
+                      <button type="button" className="button sm" onClick={() => request(i.label)}>
+                        Request
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+          {!sections.length ? (
+            <tbody>
+              <tr>
+                <td colSpan={3} className="empty-cell">
+                  Nothing to show for this filter.
+                </td>
+              </tr>
+            </tbody>
+          ) : null}
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -272,13 +283,7 @@ function MessagesTab({ d, request }: { d: Plan; request: (name: string) => void 
           </Button>
         }
       />
-      {m.productsWithoutMessages.length ? (
-        <div className="callout">
-          <span>
-            Parcels of these products get <b>no SMS or email</b>: {m.productsWithoutMessages.join(", ")}.
-          </span>
-        </div>
-      ) : null}
+      {m.productsWithoutSms?.length ? <NoSmsProducts names={m.productsWithoutSms} /> : null}
       <div className="dfp-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
         {m.stages.map(stage => {
           const rows = m.parcel.filter(x => x.stage === stage);
@@ -411,6 +416,73 @@ function MessagesTab({ d, request }: { d: Plan; request: (name: string) => void 
   );
 }
 
+/** Products whose parcels get no SMS: one line, the names behind "Show". */
+function NoSmsProducts({ names }: { names: string[] }) {
+  const [open, setOpen] = useState(false);
+  const few = names.length <= 4;
+  return (
+    <div className="callout">
+      <span>
+        {few ? (
+          <>
+            Parcels of these products get <b>no SMS</b> (email still goes): {names.join(", ")}.
+          </>
+        ) : (
+          <>
+            Parcels of <b>{names.length} products</b> get no SMS (email still goes).{" "}
+            <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+              {open ? "Hide" : "Show them"}
+            </button>
+            {open ? <span style={{ display: "block", marginTop: 6 }}>{names.join(", ")}</span> : null}
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Delivery charge by route: one row per route, a column per kind of parcel (Regular, Document, …). */
+function RouteTable({ routes }: { routes: Plan["prices"]["routes"] }) {
+  const kind = (label: string) => label.split(" + ").slice(1).join(" + ") || label;
+  const types = [...new Map(routes.flatMap(r => r.types ?? []).map(t => [t.type, kind(t.label)])).entries()];
+  return (
+    <section className="panel">
+      <div className="table-wrap">
+        <table className="table dfp-route-table">
+          <thead>
+            <tr>
+              <th>Route</th>
+              {types.length ? types.map(([code, label]) => <th key={code} className="num">{label}</th>) : <th className="num">Price</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {routes.map(r => (
+              <tr key={r.tier}>
+                <td>
+                  <strong>{(r.label || r.types?.[0]?.label.split(" + ")[0] || r.tier).replace(/ \+ .*$/, "")}</strong>
+                  <span className="sub">{r.example}</span>
+                </td>
+                {types.length ? (
+                  types.map(([code]) => {
+                    const t = r.types?.find(x => x.type === code);
+                    return (
+                      <td key={code} className="num dfp-route-price">
+                        {t ? tk(t.amount) : "—"}
+                      </td>
+                    );
+                  })
+                ) : (
+                  <td className="num dfp-route-price">{tk(r.amount)}</td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 /** The sample SMS (a phone bubble) and email of a message, as the current templates render them. */
 function Samples({ r }: { r: Msg }) {
   const who = r.to === "You" ? "you" : "your customer";
@@ -509,25 +581,7 @@ function PricingTab({ d }: { d: Plan }) {
   return (
     <>
       <Title title="Delivery charge by route" text={`The route is set by the pickup and delivery districts${p.includedWeightKg ? `; up to ${p.includedWeightKg} kg is included` : ""}.`} />
-      <div className="dfp-routes">
-        {p.routes.flatMap(r =>
-          r.types
-            ? r.types.map(t => (
-                <div key={`${r.tier}-${t.type}`} className="dfp-route">
-                  <small>{t.label}</small>
-                  <strong>{tk(t.amount)}</strong>
-                  <p>{r.example}</p>
-                </div>
-              ))
-            : [
-                <div key={r.tier} className="dfp-route">
-                  <small>{r.label}</small>
-                  <strong>{tk(r.amount)}</strong>
-                  <p>{r.example}</p>
-                </div>,
-              ],
-        )}
-      </div>
+      <RouteTable routes={p.routes} />
       <div className="dfp-grid">
         <div className="dfp-card">
           <div className="dfp-svc-head">
@@ -569,11 +623,14 @@ function PricingTab({ d }: { d: Plan }) {
           </div>
         ))}
       </div>
-      <div className="dfp-card">
-        <div className="dfp-svc-head">
-          <h4>Price calculator</h4>
-          <small>From your pickup district: {d.merchant.pickupDistrict}</small>
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h2 className="panel-title">Price calculator</h2>
+            <p className="panel-subtitle">{`From your pickup district: ${d.merchant.pickupDistrict}`}</p>
+          </div>
         </div>
+        <div className="panel-body dfp-calc-layout">
         <form className="form-grid" onSubmit={calculate} noValidate>
           <label className="field">
             <span>Delivery district</span>
@@ -603,13 +660,13 @@ function PricingTab({ d }: { d: Plan }) {
               <input type="checkbox" checked={v.openBox} onChange={e => setV({ ...v, openBox: e.target.checked })} /> Open box
             </label>
           ) : null}
-          <div className="field" style={{ alignSelf: "end" }}>
+          <div className="field full" style={{ justifyItems: "start" }}>
             <button type="submit" className="button primary">
               Calculate
             </button>
           </div>
         </form>
-        <div aria-live="polite" style={{ marginTop: 12 }}>
+        <div className="dfp-calc-result" aria-live="polite">
           {quote?.busy ? (
             <p className="faint">Working out the price…</p>
           ) : quote?.error ? (
@@ -634,7 +691,8 @@ function PricingTab({ d }: { d: Plan }) {
             <p className="faint">Choose the details and press Calculate.</p>
           )}
         </div>
-      </div>
+        </div>
+      </section>
       <p className="faint" style={{ fontSize: 12 }}>
         All prices in Bangladeshi taka. The price shown when you book is final for that parcel.
       </p>

@@ -7,6 +7,9 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.67.0 — 2026-12-01
+- Super admin › Hubs & zones: each Hub Manager and Franchise user card shows the person's avatar (their initials on their own colour) and whether they are the Hub Manager or a Franchise user.
+
 ## 1.66.0 — 2026-12-01
 - Merchant Overview: a second row of cards, like the first: how many parcels are Picked up, At hub, In transit and Out for delivery right now (Delivered and Needs attention are in the first row); a click opens All requests showing just those. They take the place of the small status tiles.
 - Super admin: the four AI settings (AI Scan with phone, AI CN Scan, AI Product & Address, AI best route) are grouped under Operational › AI settings.

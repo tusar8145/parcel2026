@@ -458,14 +458,30 @@ function Hubs({ data, catalog }: { data: Network; catalog?: Catalog }) {
   );
 }
 
-/** Who runs the hub: a card per Hub Manager, or per Franchise user of its franchise, each with Manage. */
+/** The person's photo when the account has one, else their initials on a colour that stays theirs. */
+const AVATAR_COLORS = ["#e8711c", "#c2560d", "#1d5fd0", "#067647", "#6941c6", "#b54708", "#0e7490", "#be185d"];
+function Avatar({ name, src }: { name: string; src?: string | null }) {
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(w => /^[\p{L}\p{N}]/u.test(w))
+      .slice(0, 2)
+      .map(w => w[0]!.toUpperCase())
+      .join("") || "?";
+  const color = AVATAR_COLORS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AVATAR_COLORS.length];
+  return src ? <img className="hub-avatar" src={src} alt="" /> : <span className="hub-avatar" style={{ background: color }} aria-hidden="true">{initials}</span>;
+}
+
+/** Who runs the hub: a card per Hub Manager, or per Franchise user of its franchise, each with its avatar and Manage. */
 function HubPeople({ hub, franchise, staffOf, reload }: { hub: Hub; franchise?: Franchise; staffOf: (id: string) => Staff | undefined; reload: () => Promise<unknown> }) {
   const { user } = useAuth();
   const line = (p: { phone?: string | null; email?: string | null }) => [p.phone ? phoneText(p.phone) : "", p.email || ""].filter(Boolean).join(" · ");
-  const card = (key: string, p: { name: string; phone?: string | null; email?: string | null; status?: string }, manage: React.ReactNode) => (
+  const card = (key: string, p: { name: string; phone?: string | null; email?: string | null; status?: string; avatarUrl?: string | null }, manage: React.ReactNode) => (
     <div key={key} className="hub-person">
-      <span>
+      <Avatar name={p.name} src={p.avatarUrl} />
+      <span className="hub-person-text">
         <strong>{p.name}</strong>
+        <small className="hub-person-role">{hub.franchise ? "Franchise" : "Hub Manager"}</small>
         <small>{line(p)}</small>
       </span>
       {manage}

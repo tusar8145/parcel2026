@@ -11,7 +11,12 @@ html.df-skin .admin-sidebar .nav-sub-items .nav-item { min-height: 36px; }
 
 /* Hubs & zones: a small card per Hub Manager or Franchise user, with Manage. */
 .hub-people { display: grid; gap: 6px; min-width: 220px; }
-.hub-person { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.hub-person { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.hub-person-text { flex: 1; min-width: 0; }
+.hub-person-text strong, .hub-person-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-person .hub-person-role { color: var(--primary); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+/* The person's photo, or their initials on their own colour. */
+.hub-avatar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .02em; object-fit: cover; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--line); }
 .hub-person strong { color: var(--ink); font-weight: 600; }
 .hub-person small { display: block; color: var(--muted); font-size: 12px; }
 

@@ -4,7 +4,7 @@
  *   2. Each code the phone reads (phone_scanner.scan, this tab's link) goes into the open page's scan box as a camera
  *      read (deliverScan); the result (✓ / ✗ and its message) goes back to the phone (POST …/results).
  *   3. The link stays alive while this tab is open (every minute; kept across a reload) and Disconnect ends it.
- *      With no scan box open, the code is offered as "Open parcel".
+ *      With no scan box open, the code opens in the top bar's search at once (the parcel's details).
  */
 import { Icon } from "@panel/ui/Icon";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -16,6 +16,7 @@ import { openCustom } from "@panel/ui/dialogs";
 import { Button, Pill } from "@panel/ui/kit";
 import { toast } from "@panel/ui/toast";
 import { deliverScan } from "./scanner";
+import { openSearchWith } from "../parcels/GlobalSearch";
 
 interface Link {
   id: string;
@@ -93,6 +94,8 @@ function start() {
     const code = String(d.code ?? "");
     const result = await deliverScan(code);
     if (!result.delivered) {
+      // No scan box open: the code opens in the top bar's search (the parcel's details at once).
+      if (openSearchWith(code)) return report(d.n, true, "Opened in search on the computer.");
       stray = code;
       emit();
       return report(d.n, false, "No scan box is open on the computer. Open a Scan desk tab or a scan page.");

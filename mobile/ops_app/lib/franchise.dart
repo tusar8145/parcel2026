@@ -4,8 +4,10 @@ import 'package:df_core/df_core.dart';
 import 'package:flutter/material.dart';
 
 import 'rider_op.dart';
+import 'rider_report.dart';
 import 'riders.dart';
 import 'scan.dart';
+import 'search.dart';
 import 'signature_pad.dart';
 
 /// Franchise mode of the Operations app (the franchise hub's account, Role FRANCHISE): everything happens at its own
@@ -143,6 +145,7 @@ class FranchiseShellState extends State<FranchiseShell> with WidgetsBindingObser
           ],
         ),
         actions: [
+          IconButton(tooltip: 'Search', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchPage(franchise: true))), icon: const Icon(Icons.search)),
           const NotificationBell(onOpen: _openNotification),
           PopupMenuButton<String>(
             onSelected: (v) async {
@@ -813,7 +816,19 @@ class _RidersTab extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              FilledButton.icon(onPressed: () => _add(context), icon: const Icon(Icons.person_add_alt_1), label: const Text('Add a rider')),
+              Row(
+                children: [
+                  Expanded(child: FilledButton.icon(onPressed: () => _add(context), icon: const Icon(Icons.person_add_alt_1), label: const Text('Add a rider'))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiderReportPage(franchise: true))),
+                      icon: const Icon(Icons.table_chart_outlined),
+                      label: const Text('Rider report'),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 6),
               const Text('Your riders work only for your hub. You pay them yourself.', style: TextStyle(color: muted)),
               const SizedBox(height: 10),

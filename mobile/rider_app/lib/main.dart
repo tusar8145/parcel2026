@@ -19,7 +19,7 @@ Future<void> main() async {
 void configureRiderApp() {
   AppConfig.role = 'Rider';
   AppConfig.appName = 'Rider';
-  AppConfig.version = '1.10.0';
+  AppConfig.version = '1.10.1';
   AppConfig.allows = (user) => user['rider'] != null;
   AppConfig.notAllowed = 'This app is for riders. Your account is not a rider account.';
   AppConfig.home = () => RiderShell(key: riderShell);
@@ -40,6 +40,6 @@ class RiderApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(title: AppConfig.appName, navigatorKey: navigatorKey, debugShowCheckedModeBanner: false, theme: dfTheme(), home: const StartPage());
+    return MaterialApp(title: AppConfig.appName, navigatorKey: navigatorKey, debugShowCheckedModeBanner: false, theme: dfTheme(), builder: dfAppBuilder, home: const StartPage());
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:df_core/df_core.dart';
 import 'package:flutter/material.dart';
@@ -386,16 +387,45 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           final r = (p['recipient'] as Map?) ?? {};
           final d = (p['delivery'] as Map?) ?? {};
           final charges = (p['charges'] as Map?) ?? {};
-          final cod = (p['cod'] as Map?) ?? {};
+          final cod = p['cod'] as Map?;
           final svc = (p['service'] as Map?) ?? {};
-          final proof = p['proof'] as Map?;
-          final events = ((p['events'] as List?) ?? []).cast<Map<String, dynamic>>().where((e) => e['internal'] != true).toList().reversed.toList();
-          final doc = p['type'] == 'DOCUMENT' || Session.isDocument;
+          final info = p['returnInfo'] as Map?;
+          final collect = p['collect'] as Map?;
+          final status = '${p['status']}';
+          final doc = p['type'] == 'DOCUMENT';
+          final failed = toNum(p['failedAttempts']).toInt();
+          final showFailed = failed > 0 && status != 'DELIVERED' && status != 'PICKUP_CANCELLED';
+          final last = p['lastFailedAttempt'] as Map?;
+          String kv(Object? v) => v == null ? '' : '$v';
+          List<Widget> rows(List<(String, String)> list) => [for (final x in list.where((x) => x.$2.isNotEmpty && x.$2 != 'null')) KeyValue(x.$1, x.$2)];
+          final lines = ((charges['lines'] as List?) ?? []).cast<Map>().map((l) => (kv(l['label']), toNum(l['amount']))).toList();
+          if (lines.isNotEmpty && toNum(charges['reattempt']) != 0 && !lines.any((l) => RegExp(r're-?attempt', caseSensitive: false).hasMatch(l.$1))) lines.add(('Re-attempt', toNum(charges['reattempt'])));
+          final priceLines = lines.isNotEmpty
+              ? lines
+              : [
+                  ('Base charge', toNum(charges['base'])),
+                  ('Weight', toNum(charges['weight'])),
+                  ('Service', toNum(charges['service'])),
+                  ('COD fee', toNum(charges['codFee'])),
+                  ('Re-attempt', toNum(charges['reattempt'])),
+                  ('Discount', -toNum(charges['discount']).abs()),
+                ].where((l) => l.$2 != 0).toList();
+          final firstMile = kv(svc['firstMileLabel']).isNotEmpty ? kv(svc['firstMileLabel']) : (p['intake'] == 'DROP_OFF' ? 'Drop at hub' : 'Rider pickup');
+          final proofMethod = const {'PHOTO': 'Scan POD photo', 'OTP': 'OTP', 'SIGNATURE': 'Signature'};
+          final returnStage = info?['receivedAt'] != null
+              ? 'Received by you'
+              : status == 'RETURNED'
+              ? 'Returned · confirm you received it'
+              : status == 'RETURN_SCHEDULED'
+              ? (info?['onReturnRun'] == true ? 'On a return run' : 'Return scheduled')
+              : 'Return requested';
+          final live = p['liveDelivery'] as Map?;
           return RefreshIndicator(
             onRefresh: reload,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
               children: [
+                // The header: tracking ID, status and the flags (as the web panel's details).
                 Panel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -415,91 +445,107 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                           ),
                         ],
                       ),
-                      StatusChip(p['status'] as String?, label: p['statusLabel'] as String?),
-                      const SizedBox(height: 8),
-                      KeyValue('Booked', dateTimeText(p['createdAt'])),
-                      if (p['estimatedDeliveryAt'] != null && p['deliveredAt'] == null) KeyValue('Expected delivery', dateText(p['estimatedDeliveryAt'])),
-                      if (p['pickedUpAt'] != null) KeyValue('Picked up', dateTimeText(p['pickedUpAt'])),
-                      if (p['deliveredAt'] != null) KeyValue('Delivered', dateTimeText(p['deliveredAt']), color: good),
-                      if (p['cancelledAt'] != null) KeyValue('Cancelled', dateTimeText(p['cancelledAt']), color: bad),
-                      if (toNum(p['attemptCount']) > 0) KeyValue('Delivery attempts', count(p['attemptCount'])),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          StatusChip(p['status'] as String?, label: p['statusLabel'] as String?),
+                          if (p['incomplete'] == true) const StatusChip('EXCEPTION', label: 'Needs info'),
+                          if (showFailed) StatusChip('EXCEPTION', label: 'Failed ×$failed'),
+                        ],
+                      ),
                     ],
                   ),
                 ),
+                if (p['incomplete'] == true)
+                  _Callout(
+                    color: warn,
+                    text: "Needs info: missing ${((p['missingLabels'] as List?) ?? []).join(', ')}. It won't go out for delivery until the recipient's name, phone, address and destination are filled in.",
+                  ),
+                if (showFailed)
+                  _Callout(
+                    color: bad,
+                    text:
+                        'Delivery failed ×$failed${p['returnedAfterFailure'] == true ? ', back at ${(p['currentHub'] as Map?)?['name'] ?? 'the hub'}' : status == 'RETRY_SCHEDULED' ? ', another attempt is scheduled' : ''}'
+                        '${last?['reason'] != null ? ' · Last reason: ${last!['reason']}${last['at'] != null ? ' (${dateTimeText(last['at'])})' : ''}' : ''}',
+                  ),
+                if (live != null && status == 'OUT_FOR_DELIVERY') _LiveRider(live),
+                Panel(title: 'Tracking', child: ParcelTracking(p)),
                 Panel(
                   title: 'Recipient',
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${r['name'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      const SizedBox(height: 2),
-                      SelectableText(phoneText(r['phone'])),
-                      const SizedBox(height: 6),
-                      Text('${d['street'] ?? ''}'),
-                      const SizedBox(height: 4),
-                      KeyValue('Area', '${d['area'] ?? '—'}'),
-                      KeyValue('Zone', '${d['zone'] ?? '—'}'),
-                      KeyValue('District', '${d['district'] ?? '—'}'),
-                    ],
+                    children: rows([
+                      ('Name', kv(r['name']).isEmpty ? 'Not set yet' : kv(r['name'])),
+                      ('Phone', r['phone'] == null ? 'Not set yet' : phoneText(r['phone'])),
+                      ('Deliver to', kv(d['label']).isNotEmpty ? kv(d['label']) : [d['street'], d['area'], d['zone'], d['district']].where((x) => x != null && '$x'.isNotEmpty).join(', ')),
+                      ('Relationship', kv(p['receiverRelation'])),
+                      ('Instructions', kv(p['instructions'])),
+                    ]),
                   ),
                 ),
                 Panel(
-                  title: doc ? 'Consignment' : 'Parcel',
+                  title: 'Shipment',
                   child: Column(
-                    children: [
-                      if (p['product'] != null) KeyValue('Product', '${p['product']}'),
-                      if (!doc) KeyValue('Weight', '${p['weightKg'] ?? '—'} kg'),
-                      KeyValue('Service', '${svc['speedLabel'] ?? p['serviceLevelLabel'] ?? '—'}'),
-                      if (svc['firstMileLabel'] != null) KeyValue('Pickup', '${svc['firstMileLabel']}'),
-                      if (svc['lastMileLabel'] != null) KeyValue('Delivery', '${svc['lastMileLabel']}'),
-                      if (p['openBox'] == true) const KeyValue('Open box', 'Allowed'),
-                      if (p['merchantOrderRef'] != null) KeyValue('Reference', '${p['merchantOrderRef']}'),
-                      if (p['contents'] != null) KeyValue('Contents', '${p['contents']}'),
-                      if (p['declaredValue'] != null && toNum(p['declaredValue']) > 0) KeyValue('Declared value', taka(p['declaredValue'])),
-                      if (p['instructions'] != null) KeyValue('Instructions', '${p['instructions']}'),
-                    ],
+                    children: rows([
+                      ('Order ref', kv(p['merchantOrderRef'])),
+                      (doc ? 'Document' : 'Product', kv(p['product'] ?? p['contents'])),
+                      ('Type', doc ? 'Document' : 'Parcel'),
+                      ('Weight', !doc && p['weightKg'] != null ? '${p['weightKg']} kg' : ''),
+                      ('Packaging', kv(p['packaging'])),
+                      ('Delivery type', kv(p['deliveryType'] ?? svc['speedLabel'] ?? p['serviceLevelLabel'])),
+                      ('Priority', kv(p['priority'])),
+                      ('First mile', p['intake'] == 'DROP_OFF' && p['dropOffHub'] != null ? '$firstMile · ${(p['dropOffHub'] as Map)['name']}' : firstMile),
+                      ('Last mile', kv(svc['lastMileLabel']).isNotEmpty ? kv(svc['lastMileLabel']) : (collect != null ? 'Hub Pickup' : 'Home delivery')),
+                      ('Open box', p['openBox'] == true ? 'Allowed' : ''),
+                      ('Delivery proof', p['proofRequired'] == false ? 'Not required' : p['proofMethod'] != null ? 'Required · ${proofMethod[p['proofMethod']] ?? p['proofMethod']} only' : 'Required'),
+                      if (!doc) ('COD', toNum(p['codAmount']) > 0 ? '${taka(p['codAmount'])}${cod != null ? ' · ${cod['state'] == 'SETTLED' ? 'paid to you' : 'collected'}' : ''}' : 'No cash to collect'),
+                      ('Product value', toNum(p['declaredValue']) > 0 ? taka(p['declaredValue']) : ''),
+                      ('Pickup window', kv((p['pickupWindow'] as Map?)?['label'])),
+                      ('Current hub', kv((p['currentHub'] as Map?)?['name'])),
+                      ('Booked', dateTimeText(p['createdAt'])),
+                      (p['deliveredAt'] != null ? 'Delivered' : 'Estimated delivery', p['deliveredAt'] != null ? dateTimeText(p['deliveredAt']) : (p['estimatedDeliveryAt'] != null ? dateTimeText(p['estimatedDeliveryAt']) : '')),
+                      ('Cancellation reason', kv(p['cancelReason'])),
+                    ]),
                   ),
                 ),
-                Panel(
-                  title: 'Charges',
-                  child: Column(
-                    children: [
-                      for (final l in ((charges['lines'] as List?) ?? []).cast<Map>()) KeyValue('${l['label']}', taka(l['amount'])),
-                      if (((charges['lines'] as List?) ?? []).isEmpty) ...[
-                        KeyValue('Delivery', taka(toNum(charges['base']) + toNum(charges['weight']) + toNum(charges['service']))),
-                        if (toNum(charges['codFee']) > 0) KeyValue('COD fee', taka(charges['codFee'])),
-                        if (toNum(charges['discount']) > 0) KeyValue('Discount', '-${taka(charges['discount'])}'),
-                      ],
-                      const Divider(),
-                      KeyValue('Total charge', taka(charges['total']), bold: true),
-                      if (!doc && toNum(p['codAmount']) > 0) ...[
-                        const SizedBox(height: 6),
-                        KeyValue('Cash to collect (COD)', taka(p['codAmount']), bold: true, color: good),
-                        if (cod['state'] != null) KeyValue('COD status', humanize('${cod['state']}')),
-                        if (cod['collectedAt'] != null) KeyValue('Collected', dateTimeText(cod['collectedAt'])),
-                      ],
-                    ],
-                  ),
-                ),
-                if (proof != null)
+                if (p['chargesOff'] != true)
                   Panel(
-                    title: 'Proof of delivery',
+                    title: 'Price',
                     child: Column(
                       children: [
-                        KeyValue('Method', humanize('${proof['method']}')),
-                        if (proof['receivedBy'] != null) KeyValue('Received by', '${proof['receivedBy']}'),
-                        KeyValue('Recorded', dateTimeText(proof['recordedAt'])),
+                        for (final l in priceLines) KeyValue(l.$1, taka(l.$2)),
+                        const Divider(),
+                        KeyValue('Total', taka(charges['total']), bold: true),
                       ],
                     ),
                   ),
-                Panel(
-                  title: 'Tracking',
-                  child: events.isEmpty
-                      ? const Text('No updates yet.', style: TextStyle(color: muted))
-                      : Column(
-                          children: [for (var i = 0; i < events.length; i++) _TimelineRow(event: events[i], first: i == 0, last: i == events.length - 1)],
-                        ),
-                ),
+                if (collect != null)
+                  Panel(
+                    title: 'Hub Pickup',
+                    child: Column(
+                      children: rows([
+                        ('Collect at', kv((collect['hub'] as Map?)?['name']).isNotEmpty ? kv((collect['hub'] as Map?)?['name']) : "The hub serving the recipient's zone"),
+                        ('Address', kv((collect['hub'] as Map?)?['address'])),
+                        ('Ready since', collect['readyAt'] != null ? dateTimeText(collect['readyAt']) : ''),
+                        ('Collect by', collect['dueAt'] != null ? dateText(collect['dueAt']) : ''),
+                        ('Status', status == 'READY_FOR_COLLECTION' ? 'Waiting for the recipient' : status == 'DELIVERED' ? 'Collected' : ''),
+                      ]),
+                    ),
+                  ),
+                if (info != null || status == 'RETURN_SCHEDULED' || status == 'RETURNED')
+                  Panel(
+                    title: 'Return',
+                    child: Column(
+                      children: rows([
+                        ('Status', returnStage),
+                        ('Reason', kv(info?['reason'])),
+                        ('Requested', info?['requestedAt'] != null ? dateTimeText(info!['requestedAt']) : ''),
+                        ('Return charge', info?['charge'] != null && p['chargesOff'] != true ? taka(info!['charge']) : ''),
+                        ('Received', info?['receivedAt'] != null ? dateTimeText(info!['receivedAt']) : ''),
+                      ]),
+                    ),
+                  ),
+                _ProofPanel(p),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
@@ -520,7 +566,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       minimumSize: const Size.fromHeight(48),
                     ),
                     icon: const Icon(Icons.cancel_outlined),
-                    label: const Text('Cancel order'),
+                    label: Text(doc ? 'Cancel request' : 'Cancel order'),
                   ),
               ],
             ),
@@ -531,53 +577,130 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   }
 }
 
-class _TimelineRow extends StatelessWidget {
-  const _TimelineRow({required this.event, required this.first, required this.last});
-  final Map<String, dynamic> event;
-  final bool first;
-  final bool last;
+/// A coloured note under the header (needs info, failed delivery).
+class _Callout extends StatelessWidget {
+  const _Callout({required this.color, required this.text});
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: color.withValues(alpha: .08), borderRadius: BorderRadius.circular(8), border: Border.all(color: color.withValues(alpha: .25))),
+    child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+  );
+}
+
+/// Out for delivery: the rider, how fresh the location is, the map, and the rider's phone on the delivery day.
+class _LiveRider extends StatelessWidget {
+  const _LiveRider(this.live);
+  final Map live;
 
   @override
   Widget build(BuildContext context) {
-    final c = first ? statusColor(event['status'] as String?) : const Color(0xFFA89A8C);
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final name = '${(live['rider'] as Map?)?['name'] ?? 'The rider'}';
+    final loc = live['location'] as Map?;
+    final mins = loc == null ? 0 : (toNum(loc['ageSeconds']) / 60).floor();
+    final state = live['locationStatus'];
+    final text = state == null
+        ? '$name is out for delivery'
+        : loc != null
+        ? '$name · updated ${mins < 1 ? 'just now' : '$mins min ago'}'
+        : state == 'STALE'
+        ? '$name · location not updated for over ${live['staleAfterMinutes'] ?? 15} minutes'
+        : state == 'OFF_SHIFT'
+        ? '$name · not sharing a location right now'
+        : "$name · waiting for the rider's location";
+    final phone = (live['rider'] as Map?)?['phone'];
+    return Panel(
+      title: 'Live rider location',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 22,
-            child: Column(
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  margin: const EdgeInsets.only(top: 3),
-                  decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-                ),
-                if (!last) Expanded(child: Container(width: 2, color: line)),
-              ],
+          Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (phone != null) Text('Rider phone (today): ${phoneText(phone)}', style: const TextStyle(color: muted)),
+          if (loc != null)
+            TextButton.icon(
+              onPressed: () => openDirections(context, lat: toNum(loc['lat']).toDouble(), lng: toNum(loc['lng']).toDouble()),
+              icon: const Icon(Icons.map_outlined),
+              label: const Text('Open map'),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${event['title'] ?? humanize(event['status'] as String?)}',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: first ? ink : const Color(0xFF5F5248)),
-                  ),
-                  if (event['description'] != null) Text('${event['description']}', style: const TextStyle(color: muted, fontSize: 13)),
-                  const SizedBox(height: 2),
-                  Text([dateTimeText(event['at']), if (event['location'] != null) '${event['location']}'].join(' · '), style: const TextStyle(color: Color(0xFFA89A8C), fontSize: 12)),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
+    );
+  }
+}
+
+/// Proof of delivery: GET /parcels/:id/proof (what the merchant may see: no rider, no rider note) with its photo or signature.
+class _ProofPanel extends StatefulWidget {
+  const _ProofPanel(this.p);
+  final Map<String, dynamic> p;
+  @override
+  State<_ProofPanel> createState() => _ProofPanelState();
+}
+
+class _ProofPanelState extends State<_ProofPanel> {
+  Future<({String? at, Map? location, Uint8List? image})>? _full;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.p['proof'] != null) _full = _load();
+  }
+
+  Future<({String? at, Map? location, Uint8List? image})> _load() async {
+    final proof = (await Api.get('/parcels/${Uri.encodeComponent('${widget.p['trackingId']}')}/proof') as Map);
+    Uint8List? image;
+    final url = '${(proof['image'] as Map?)?['url'] ?? ''}';
+    if (url.isNotEmpty) {
+      try {
+        final file = await Api.get(url.replaceFirst(RegExp(r'^/api/v1'), '')) as Map;
+        final data = '${file['dataUrl'] ?? ''}';
+        if (data.startsWith('data:image/')) image = base64Decode(data.substring(data.indexOf(',') + 1));
+      } catch (_) {}
+    }
+    return (at: proof['capturedAt'] as String?, location: proof['location'] as Map?, image: image);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.p;
+    final proof = p['proof'] as Map?;
+    if (proof == null) {
+      return p['status'] == 'DELIVERED' ? const Panel(title: 'Proof of delivery', child: Text('No proof of delivery recorded.', style: TextStyle(color: muted))) : const SizedBox.shrink();
+    }
+    const methods = {'OTP': 'OTP', 'SIGNATURE': 'Signature', 'PHOTO': 'Photo', 'COLLECTION_CODE': 'Collection code'};
+    return FutureBuilder(
+      future: _full,
+      builder: (context, snap) {
+        final f = snap.data;
+        return Panel(
+          title: 'Proof of delivery',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KeyValue('Method', methods['${proof['method']}'] ?? humanize('${proof['method']}')),
+              KeyValue('Received by', '${proof['receivedBy'] ?? (p['recipient'] as Map?)?['name'] ?? '—'}'),
+              KeyValue('Recorded', dateTimeText(f?.at ?? proof['recordedAt'])),
+              if (f?.location case final l?)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => openDirections(context, lat: toNum(l['lat']).toDouble(), lng: toNum(l['lng']).toDouble()),
+                    icon: const Icon(Icons.place_outlined),
+                    label: const Text('Where it was delivered'),
+                  ),
+                ),
+              if (f?.image case final img?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(img, height: 220, fit: BoxFit.contain)),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

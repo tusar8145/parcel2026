@@ -9,8 +9,10 @@ import 'parcels.dart';
 /// The top bar's search, as on the Operations web panel: type or scan a tracking ID, CN or phone and the first
 /// parcel's full details open at once, with its status under the box; other matches show as tags, one tap away.
 /// A zone or area name shows the hub that serves it.
+/// [franchise]: a franchise hub's account (GET /franchise/parcels…): its own hub's parcels, details only (no actions).
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  const SearchPage({super.key, this.franchise = false});
+  final bool franchise;
   @override
   State<SearchPage> createState() => _SearchPageState();
 }
@@ -43,6 +45,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Future<void> _loadCatalog() async {
+    if (widget.franchise) return;
     try {
       _catalog = (await Api.get('/catalog') as Map).cast<String, dynamic>();
     } catch (_) {}
@@ -56,17 +59,19 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
+  String get _base => widget.franchise ? '/franchise/parcels' : '/parcels';
+
   /// Tracking ID, CN or phone → matching parcels (the web panel's findParcels).
   Future<List<Map<String, dynamic>>> _find(String raw) async {
     final code = normalizeScan(raw).replaceAll(RegExp(r'\s+'), '').toUpperCase();
     if (RegExp(r'^[A-Z0-9-]{4,}$').hasMatch(code) && !RegExp(r'^\d+$').hasMatch(code)) {
       try {
-        return [(await Api.get('/parcels/${Uri.encodeComponent(code)}') as Map).cast<String, dynamic>()];
+        return [(await Api.get('$_base/${Uri.encodeComponent(code)}') as Map).cast<String, dynamic>()];
       } on ApiError catch (e) {
         if (e.status != 404) rethrow;
       }
     }
-    final page = await Api.get('/parcels', {'limit': 20, 'q': raw.trim()}) as Map;
+    final page = await Api.get(_base, {'limit': 20, 'q': raw.trim(), if (widget.franchise) 'view': 'all'}) as Map;
     return ((page['items'] as List?) ?? []).cast<Map<String, dynamic>>();
   }
 
@@ -152,7 +157,7 @@ class _SearchPageState extends State<SearchPage> {
           focusNode: _focus,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Tracking ID, CN, phone or zone…',
+            hintText: widget.franchise ? 'Tracking ID, CN or phone…' : 'Tracking ID, CN, phone or zone…',
             isDense: true,
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _busy
@@ -190,7 +195,7 @@ class _SearchPageState extends State<SearchPage> {
       body: _picked != null
           ? Loader<Map<String, dynamic>>(
               key: ValueKey(_picked),
-              load: () async => (await Api.get('/parcels/${Uri.encodeComponent(_picked!)}') as Map).cast<String, dynamic>(),
+              load: () async => (await Api.get('$_base/${Uri.encodeComponent(_picked!)}') as Map).cast<String, dynamic>(),
               builder: (context, p, reload) => RefreshIndicator(
                 onRefresh: reload,
                 child: ListView(
@@ -199,7 +204,7 @@ class _SearchPageState extends State<SearchPage> {
                     _StatusLine(p),
                     if (list.length > 1) _matches(list),
                     const SizedBox(height: 10),
-                    ...parcelSections(context, p, reload),
+                    ...parcelSections(context, p, reload, viewOnly: widget.franchise),
                   ],
                 ),
               ),
@@ -209,7 +214,13 @@ class _SearchPageState extends State<SearchPage> {
               children: [
                 if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_error!, style: const TextStyle(color: bad))),
                 if (text.isEmpty)
-                  const _Empty(icon: Icons.search, title: 'Find a parcel', text: 'Type or scan a tracking ID or CN, or a phone number: the parcel opens here. A zone or area name shows the hub that serves it.')
+                  _Empty(
+                    icon: Icons.search,
+                    title: 'Find a parcel',
+                    text: widget.franchise
+                        ? 'Type or scan a tracking ID or CN, or a phone number: the parcel opens here.'
+                        : 'Type or scan a tracking ID or CN, or a phone number: the parcel opens here. A zone or area name shows the hub that serves it.',
+                  )
                 else if (text.length < 3)
                   const _Empty(text: 'Type at least 3 characters.')
                 else if (_busy || _results == null)
@@ -373,7 +384,7 @@ class _StatusLine extends StatelessWidget {
 }
 
 /// Tracking, actions, failed attempts, where it is, price, parcel, proof of delivery.
-List<Widget> parcelSections(BuildContext context, Map<String, dynamic> p, Future<void> Function() reload) {
+List<Widget> parcelSections(BuildContext context, Map<String, dynamic> p, Future<void> Function() reload, {bool viewOnly = false}) {
   final status = '${p['status']}';
   final charges = (p['charges'] as Map?) ?? {};
   final cod = toNum(p['codAmount']);
@@ -381,7 +392,7 @@ List<Widget> parcelSections(BuildContext context, Map<String, dynamic> p, Future
   final last = p['lastFailedAttempt'] as Map?;
   final proof = p['proof'] as Map?;
   final pickupStage = ['PENDING_CONFIRMATION', 'PICKUP_ASSIGNED', 'PICKUP_CONFIRMED'].contains(status);
-  final canAssign = pickupStage || ['AT_HUB', 'ASSIGNED', 'RETRY_SCHEDULED'].contains(status);
+  final canAssign = !viewOnly && (pickupStage || ['AT_HUB', 'ASSIGNED', 'RETRY_SCHEDULED'].contains(status));
   final lines = ((charges['lines'] as List?) ?? []).cast<Map>();
   final priceLines = lines.isNotEmpty
       ? lines.map((l) => MapEntry('${l['label']}', toNum(l['amount']))).toList()
@@ -413,7 +424,7 @@ List<Widget> parcelSections(BuildContext context, Map<String, dynamic> p, Future
   ].where((e) => e.value.isNotEmpty).toList();
 
   return [
-    Panel(title: 'Tracking', child: _Tracking(p)),
+    Panel(title: 'Tracking', child: ParcelTracking(p, staff: true)),
     if (canAssign)
       Panel(
         title: 'Actions',
@@ -485,6 +496,7 @@ List<Widget> parcelSections(BuildContext context, Map<String, dynamic> p, Future
               ],
             ),
     ),
+    if (!viewOnly)
     OutlinedButton.icon(
       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParcelPage(trackingId: '${p['trackingId']}'))),
       icon: const Icon(Icons.call_outlined),
@@ -495,102 +507,4 @@ List<Widget> parcelSections(BuildContext context, Map<String, dynamic> p, Future
 
 extension on String {
   String ifEmpty(String other) => isEmpty ? other : this;
-}
-
-/// The steps (Booked → Picked up / at hub → In transit → Out for delivery → Delivered) and the history, newest first.
-class _Tracking extends StatefulWidget {
-  const _Tracking(this.p);
-  final Map<String, dynamic> p;
-  @override
-  State<_Tracking> createState() => _TrackingState();
-}
-
-class _TrackingState extends State<_Tracking> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.p;
-    final status = '${p['status']}';
-    final events = ((p['events'] as List?) ?? []).cast<Map<String, dynamic>>().toList()..sort((a, b) => '${a['at']}'.compareTo('${b['at']}'));
-    final end = status == 'RETURNED' || status == 'RETURN_SCHEDULED'
-        ? (label: status == 'RETURNED' ? 'Returned' : 'Returning', statuses: ['RETURN_SCHEDULED', 'RETURNED'], color: warn)
-        : status == 'PICKUP_CANCELLED'
-        ? (label: 'Cancelled', statuses: ['PICKUP_CANCELLED'], color: bad)
-        : (label: 'Delivered', statuses: ['DELIVERED'], color: good);
-    final steps = [
-      (label: 'Booked', statuses: ['PENDING_CONFIRMATION', 'PICKUP_ASSIGNED', 'PICKUP_CONFIRMED'], color: brand),
-      (label: 'Picked up / at hub', statuses: ['PICKED_UP', 'AT_HUB'], color: brand),
-      (label: 'In transit', statuses: ['IN_TRANSIT'], color: brand),
-      (label: 'Out for delivery', statuses: ['ASSIGNED', 'OUT_FOR_DELIVERY', 'RETRY_SCHEDULED'], color: brand),
-      end,
-    ];
-    final at = [for (final s in steps) events.where((e) => s.statuses.contains(e['status'])).firstOrNull];
-    var lastDone = -1;
-    for (var i = 0; i < at.length; i++) {
-      if (at[i] != null) lastDone = i;
-    }
-    final history = events.reversed.toList();
-
-    Widget row(Map<String, dynamic> e, {bool latest = false}) => Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(padding: const EdgeInsets.only(top: 4), child: Icon(Icons.circle, size: 10, color: latest ? brand : const Color(0xFFD9CFC4))),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(child: Text('${e['title'] ?? humanize('${e['status']}')}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                    if (e['internal'] == true) Padding(padding: const EdgeInsets.only(left: 6), child: _pill('internal', muted)),
-                  ],
-                ),
-                if (e['location'] != null || e['description'] != null)
-                  Text([e['location'], e['description']].where((x) => x != null && '$x'.isNotEmpty).join(' · '), style: const TextStyle(color: muted, fontSize: 13)),
-                Text([dateTimeText(e['at']), if (e['actor'] != null && '${e['actor']}'.isNotEmpty) '${e['actor']}'].join(' · '), style: const TextStyle(color: Color(0xFFA89A8C), fontSize: 12)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < steps.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 11,
-                  backgroundColor: i <= lastDone ? (i == steps.length - 1 && at[i] != null ? steps[i].color : brand) : const Color(0xFFF3EDE6),
-                  child: Text(i <= lastDone ? '✓' : '${i + 1}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: i <= lastDone ? Colors.white : muted)),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: Text(steps[i].label, style: TextStyle(fontWeight: i == lastDone ? FontWeight.w800 : FontWeight.w600, color: i <= lastDone ? ink : muted))),
-                Text(at[i] != null ? dateTimeText(at[i]!['at']) : (i < lastDone ? '—' : ''), style: const TextStyle(color: muted, fontSize: 12)),
-              ],
-            ),
-          ),
-        const Divider(height: 18),
-        if (history.isEmpty) const Text('No tracking events yet.', style: TextStyle(color: muted)),
-        if (history.isNotEmpty) row(history.first, latest: true),
-        if (_open) for (final e in history.skip(1)) row(e),
-        if (history.length > 1)
-          Center(
-            child: TextButton.icon(
-              onPressed: () => setState(() => _open = !_open),
-              icon: Icon(_open ? Icons.expand_less : Icons.expand_more),
-              label: Text(_open ? 'View less' : 'View more (${history.length - 1})'),
-            ),
-          ),
-      ],
-    );
-  }
 }

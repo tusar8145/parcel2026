@@ -89,6 +89,15 @@ describe("franchise app Scan", () => {
 
     // Not its rider: a company rider's steps are refused.
     expect((await f(s, "GET", `/rider-op/${s.companyRider.rider.id}/tasks`)).status).toBe(403);
+
+    // Riders › Rider report (Operations app): today's counts for the franchise's own riders only.
+    const today = new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
+    const report = await f(s, "GET", `/riders/report?from=${today}&to=${today}`);
+    expect(report.status, JSON.stringify(report.body)).toBe(200);
+    expect(report.body.items.map((i: { rider: { id: string } }) => i.rider.id)).toEqual([s.riderId]);
+    expect(report.body.items[0].deliveries).toMatchObject({ outForDelivery: 1, delivered: 1, failed: 0 });
+    expect(report.body.items[0].pickups.pickedUp).toBe(1);
+    expect(report.body.totals.collected).toBe(1500);
   });
 
   it("Hub transfer, Hub return, Return rider assign and Returned to merchant at the franchise hub", async () => {

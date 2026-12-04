@@ -18,11 +18,27 @@ import { DrawerContent } from "./ParcelDrawer";
 import { failureBadge, failureText, slaOf, type Parcel } from "./model";
 import "./global-search.css";
 
+/** Opens the search window on a code (the phone scanner, when no scan box is open); false when there is no search. */
+const presetListeners = new Set<(code: string) => void>();
+export function openSearchWith(code: string) {
+  presetListeners.forEach(l => l(code));
+  return presetListeners.size > 0;
+}
+
 type Place = { district: string; zone: string; area?: string; hub: { name: string } | null };
 const TONE: Record<string, string> = { DELIVERED: "good", RETURNED: "warn", PICKUP_CANCELLED: "bad", EXCEPTION: "bad", OUT_FOR_DELIVERY: "info", AT_HUB: "info" };
 
 export default function GlobalSearch() {
   const [open, setOpen] = useState(false);
+  const [preset, setPreset] = useState<{ code: string; n: number } | null>(null);
+  useEffect(() => {
+    const l = (code: string) => {
+      setPreset({ code, n: Date.now() });
+      setOpen(true);
+    };
+    presetListeners.add(l);
+    return () => void presetListeners.delete(l);
+  }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -46,7 +62,7 @@ export default function GlobalSearch() {
         <span className="gs-trigger-text">Tracking ID, CN, phone or zone…</span>
         <kbd>/</kbd>
       </button>
-      {open ? <SearchDialog onClose={() => setOpen(false)} /> : null}
+      {open ? <SearchDialog preset={preset} onClose={() => (setOpen(false), setPreset(null))} /> : null}
     </>
   );
 }
@@ -67,13 +83,17 @@ function StatusLine({ id }: { id: string }) {
   );
 }
 
-function SearchDialog({ onClose }: { onClose: () => void }) {
+function SearchDialog({ onClose, preset }: { onClose: () => void; preset: { code: string; n: number } | null }) {
   const catalog = useCatalog();
   const { hubs } = useOps();
   const input = useRef<HTMLInputElement>(null);
   const detailClose = useRef<HTMLButtonElement>(null);
   const [shown, setShown] = useState(false);
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(preset?.code ?? "");
+  // A code from the phone scanner while the window is open: search it.
+  useEffect(() => {
+    if (preset) setValue(preset.code);
+  }, [preset]);
   const [results, setResults] = useState<Parcel[] | null>(null);
   const [places, setPlaces] = useState<Place[]>([]);
   const [busy, setBusy] = useState(false);

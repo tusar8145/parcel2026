@@ -6,6 +6,7 @@ import { CurrentActor, CurrentUser, ReqMeta, RequirePermissions, type RequestMet
 import type { Actor, UserActor } from "../../common/auth/actor";
 import { ApiZodBody, ApiZodQuery, ZBody, ZQuery } from "../../common/zod";
 import { DocumentsService } from "../documents/documents.service";
+import { RiderReportService, riderReportQuerySchema } from "../reports/rider-report.service";
 import { FranchiseAdminService } from "./franchise-admin.service";
 import { FranchisePanelService } from "./franchise-panel.service";
 import { FranchiseMoneyService } from "./franchise-money.service";
@@ -60,6 +61,7 @@ export class FranchisePanelController {
     private readonly panel: FranchisePanelService,
     private readonly money: FranchiseMoneyService,
     private readonly documents: DocumentsService,
+    private readonly riderReport: RiderReportService,
   ) {}
 
   @Get("me")
@@ -187,6 +189,14 @@ export class FranchisePanelController {
   @ApiZodBody(riderRatesSchema)
   riderRates(@CurrentActor() actor: Actor, @ZBody(riderRatesSchema) body: z.infer<typeof riderRatesSchema>, @ReqMeta() meta: RequestMeta) {
     return this.panel.setRiderRates(actor, body, meta);
+  }
+
+  /** Rider report (Operations app › Riders): the franchise's own riders for Dhaka days (the Courier Operations rider report). */
+  @Get("riders/report")
+  @ApiZodQuery(riderReportQuerySchema)
+  async riderReportSummary(@CurrentActor() actor: Actor, @ZQuery(riderReportQuerySchema) query: z.infer<typeof riderReportQuerySchema>) {
+    await this.panel.context(actor);
+    return this.riderReport.summary(actor, { ...query, hubId: undefined });
   }
 
   @Get("riders/:id/earnings")

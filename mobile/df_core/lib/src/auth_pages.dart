@@ -24,6 +24,8 @@ ThemeData dfTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: ink, backgroundColor: const Color(0x125A3719), side: BorderSide.none, shape: shape, textStyle: label)),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: brandDark, shape: shape, textStyle: label)),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: brand, foregroundColor: Colors.white),
+    // White like the app bars (and the strip kept free above the phone's own buttons, dfAppBuilder).
+    navigationBarTheme: const NavigationBarThemeData(backgroundColor: Colors.white, surfaceTintColor: Colors.white),
     chipTheme: ChipThemeData(shape: shape, side: const BorderSide(color: line)),
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -40,6 +42,14 @@ ThemeData dfTheme() {
     ),
   );
 }
+
+/// MaterialApp.builder of every app: nothing is drawn under the phone's own buttons (back / home / gesture bar).
+/// Android 15 draws apps edge to edge, so a button at the end of a page or sheet (Confirm delivery, Save) could sit
+/// under them; this keeps every page, sheet and dialog above them. The keyboard still resizes pages as before.
+Widget dfAppBuilder(BuildContext context, Widget? child) => ColoredBox(
+  color: Colors.white,
+  child: SafeArea(top: false, left: false, right: false, child: child ?? const SizedBox.shrink()),
+);
 
 /// Sends the user to sign in again (session ended, signed out).
 void openSignIn() => navigatorKey.currentState?.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);

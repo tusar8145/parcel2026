@@ -7,6 +7,13 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.68.0 — 2026-12-05
+- Courier Operations › Phone scanner: with no scan box open, a code scanned on the phone opens straight in the top bar's search with the parcel's details (no "Open parcel" step).
+- Operations app › Riders: a new "Rider report" button opens a table of riders with today's numbers (change the dates): assigned, out for delivery, delivered, failed, success rate, picked up, COD collected and cash held now, with totals. Hub Managers and franchises see their own hub's riders; operations managers see every rider and can filter by hub.
+- Operations app, franchise hubs: a search button next to the notifications bell; type or scan a tracking ID, CN or phone to see the parcel's full details (view only).
+- Merchant app: an order's details now show everything the merchant panel shows: tracking steps, needs-info and failed-delivery notes, live rider location, recipient, shipment, price, Hub Pickup, return and proof of delivery with its photo.
+- All three apps: buttons at the bottom of a screen (such as Confirm delivery) no longer go under the phone's own back/home buttons.
+
 ## 1.67.0 — 2026-12-01
 - Super admin › Hubs & zones: each Hub Manager and Franchise user card shows the person's avatar (their initials on their own colour) and whether they are the Hub Manager or a Franchise user.
 

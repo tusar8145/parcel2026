@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'map.dart';
 import 'ops.dart';
+import 'rider_report.dart';
 
 /// Adding riders and setting their passwords from the app: operations managers and Hub Managers (POST /riders/app,
 /// POST /riders/:id/password; a Hub Manager only at their own hub) and franchise hubs (/franchise/riders…).
@@ -286,6 +287,13 @@ class _RidersPageState extends State<RidersPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
               children: [
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiderReportPage())),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  icon: const Icon(Icons.table_chart_outlined),
+                  label: const Text('Rider report'),
+                ),
+                const SizedBox(height: 12),
                 if (riders.isEmpty) const EmptyView(icon: Icons.two_wheeler, text: 'No riders at this hub yet.'),
                 for (final r in riders)
                   Panel(

@@ -9,6 +9,8 @@ export interface Brand {
   support: string;
   website: string;
   vatRate: number;
+  /** The full logo printed at the top (super admin › Branding, else assets/brand/logo.png); none: the star and the name. */
+  logo?: Buffer | null;
   /** Delivery invoices print the delivery charge (Accounts › Invoice settings); off, only the COD. */
   showDeliveryCharge?: boolean;
 }
@@ -34,16 +36,15 @@ export function header(pdf: PdfWriter, brand: Brand, meta: DocMeta): number {
   const x = MARGIN;
   const w = pdf.width - MARGIN * 2;
   let y = MARGIN;
-  pdf.logo(x, y, 34);
-  pdf.text(brand.appName, x + 42, y + 1, { size: 15, bold: true });
+  pdf.brandMark(brand, x, y, 26, { maxW: w * 0.4, textSize: 15 });
   const company: string[] = [];
   if (brand.legalName && brand.legalName !== brand.appName) company.push(brand.legalName);
   if (brand.address) company.push(brand.address);
-  let cy = y + 22;
-  for (const lineText of company) cy += pdf.text(lineText, x + 42, cy, { size: 7.5, color: COLOR.muted, width: w * 0.5 - 42, maxLines: 2 });
+  let cy = y + 32;
+  for (const lineText of company) cy += pdf.text(lineText, x, cy, { size: 7.5, color: COLOR.muted, width: w * 0.5, maxLines: 2 });
   const contact = [brand.support && `Support: ${brand.support}`, brand.website].filter(Boolean).join("  ·  ");
-  if (contact) cy += pdf.text(contact, x + 42, cy, { size: 7.5, color: COLOR.muted, width: w * 0.55 - 42, maxLines: 2 });
-  if (brand.bin) cy += pdf.text(`BIN: ${brand.bin}`, x + 42, cy, { size: 7.5, color: COLOR.muted });
+  if (contact) cy += pdf.text(contact, x, cy, { size: 7.5, color: COLOR.muted, width: w * 0.55, maxLines: 2 });
+  if (brand.bin) cy += pdf.text(`BIN: ${brand.bin}`, x, cy, { size: 7.5, color: COLOR.muted });
 
   // Title block (right)
   const rw = w * 0.42;
@@ -63,8 +64,7 @@ export function header(pdf: PdfWriter, brand: Brand, meta: DocMeta): number {
 export function compactHeader(pdf: PdfWriter, brand: Brand, meta: DocMeta): number {
   const x = MARGIN;
   const w = pdf.width - MARGIN * 2;
-  pdf.logo(x, MARGIN - 6, 18);
-  pdf.text(brand.appName, x + 24, MARGIN - 3, { size: 10, bold: true });
+  pdf.brandMark(brand, x, MARGIN - 6, 18, { maxW: w * 0.36, textSize: 10 });
   pdf.text([meta.title, meta.number].filter(Boolean).join(" · "), x + w * 0.4, MARGIN - 2, { size: 9, bold: true, width: w * 0.6, align: "right" });
   pdf.line(x, MARGIN + 18, x + w, MARGIN + 18, { color: COLOR.brand, width: 1.2 });
   return MARGIN + 28;

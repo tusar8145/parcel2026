@@ -151,8 +151,8 @@ export function drawBagLabel(pdf: PdfWriter, brand: Brand, b: BagLabelDoc, print
   const w = pdf.width - pad * 2;
   pdf.box(6, 6, pdf.width - 12, pdf.height - 12, { stroke: COLOR.ink, width: 1.2, radius: 3 });
   let y = pad + 2;
-  pdf.logo(pad, y - 2, 20);
-  pdf.text(`${brand.appName} · linehaul bag`, pad + 26, y + 1, { size: 11, bold: true, width: w - 26 });
+  const mw = pdf.brandMark(brand, pad, y - 3, 20, { maxW: w * 0.55, textSize: 11 });
+  pdf.text("Linehaul bag", pad + mw + 8, y + 1, { size: 11, bold: true, width: w - mw - 8 });
   y += 28;
   pdf.text("TO HUB", pad, y, { size: 7, bold: true, color: COLOR.faint });
   pdf.text(b.destHub.code, pad, y + 9, { size: 30, bold: true, width: w });
@@ -358,8 +358,7 @@ export function drawCnSheet(pdf: PdfWriter, brand: Brand, d: CnSheetDoc, meta: D
       const y = top + Math.floor(k / cols) * ch;
       const pad = 9;
       pdf.box(x + 4, y + 3, cw - 8, ch - 6, { stroke: COLOR.line, width: 0.5, radius: 3 });
-      pdf.logo(x + pad, y + pad - 2, 11);
-      pdf.text(brand.appName, x + pad + 14, y + pad - 1, { size: 7, bold: true, width: cw - pad * 2 - 14 });
+      pdf.brandMark(brand, x + pad, y + pad - 3, 11, { maxW: (cw - pad * 2) * 0.6, textSize: 7 });
       if (l.reprint) pdf.text("REPRINT", x + pad, y + pad - 1, { size: 6, bold: true, color: COLOR.danger, width: cw - pad * 2, align: "right" });
       pdf.barcode(l.cn, x + pad, y + pad + 12, cw - pad * 2, ch - pad * 2 - 30);
       pdf.text(l.cn, x + pad, y + ch - pad - 15, { size: 9, bold: true, width: cw - pad * 2, align: "center" });

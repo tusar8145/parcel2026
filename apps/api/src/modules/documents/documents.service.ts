@@ -27,7 +27,8 @@ import { codeVariants, isUuid } from "../ops/ops-common";
 import { dhakaDateRange, opsHubScope } from "../parcels/ops-scope";
 import { MISSING_LABEL, type MissingField } from "../parcels/incomplete";
 import type { Brand, DocMeta } from "./pdf/layout";
-import { A4, dhakaToday, PdfWriter } from "./pdf/writer";
+import { A4, defaultBrandLogo, dhakaToday, PdfWriter } from "./pdf/writer";
+import { BrandingService } from "../branding/branding.service";
 import { drawLabels, LABEL_PAGE, labelPages, type LabelData } from "./render/labels";
 import { drawShipmentInvoices, drawShipmentList, type ShipmentDoc } from "./render/shipments";
 import { BAG_LABEL_SIZE, drawBagLabel, drawCnSheet, drawManifest, drawReturnRun, drawRunSheet, drawTableDoc, type RunSheetDoc } from "./render/operations";
@@ -127,13 +128,17 @@ export class DocumentsService {
     private readonly reports: ReportsService,
     private readonly sla: SlaService,
     private readonly reconciliation: HubReconciliationService,
+    private readonly branding: BrandingService,
   ) {}
 
   // ───────────── shared ─────────────
 
   /** Company identity printed in every header: brand settings, finance seller, website. */
   async brand(): Promise<Brand> {
-    const [snap, fin] = await Promise.all([this.settings.snapshot(), readFinanceConfig(this.prisma)]);
+    const [snap, fin, uploaded] = await Promise.all([this.settings.snapshot(), readFinanceConfig(this.prisma), this.branding.image("logo").catch(() => null)]);
+    // The full logo as on the website: the uploaded one (PNG / JPEG), else Delivery Fast's own; a renamed company
+    // without a logo prints its star and name.
+    const logo = uploaded && /^image\/(png|jpe?g)$/.test(uploaded.type) ? uploaded.body : snap.brand.appName === "Delivery Fast" ? defaultBrandLogo() : null;
     let website = "";
     try {
       website = new URL(env().APP_URL).host;
@@ -150,6 +155,7 @@ export class DocumentsService {
       website,
       vatRate: fin.vatRate,
       showDeliveryCharge: fin.showDeliveryCharge,
+      logo,
     };
   }
 

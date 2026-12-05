@@ -7,6 +7,12 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.68.1 — 2026-12-05
+- Prints: grey text is darker so it reads clearly on paper, the delivery address too.
+- Prints: "Received by (Name)" on the first line; Relation, Date and Identification together on the second, with room to write between the lines (×4, ×8, labels, A4 and POS).
+- Prints: the full Delivery Fast logo at the top instead of the small icon and name.
+- ×4 and ×8 slips: bigger address and "Received by" text; billing words (e.g. "Prepaid · billed monthly") no longer printed, as the slips are stuck on the parcel.
+
 ## 1.68.0 — 2026-12-05
 - Courier Operations › Phone scanner: with no scan box open, a code scanned on the phone opens straight in the top bar's search with the parcel's details (no "Open parcel" step).
 - Operations app › Riders: a new "Rider report" button opens a table of riders with today's numbers (change the dates): assigned, out for delivery, delivered, failed, success rate, picked up, COD collected and cash held now, with totals. Hub Managers and franchises see their own hub's riders; operations managers see every rider and can filter by hub.

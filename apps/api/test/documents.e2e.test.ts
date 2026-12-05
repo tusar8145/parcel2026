@@ -146,8 +146,11 @@ describe("documents (PDF)", () => {
       expect(pdfHas(one, "Page 1 of 5")).toBe(true);
       for (const id of ids) expect(pdfHas(one, id)).toBe(true);
       // 4 / 8 per A4 are cut after printing: no page header or footer, only the invoice cells (each with the company name).
-      const four = ok(await pdf("GET", `/documents/invoices?ids=${ids.join(",")}&layout=a4-4&line=ecommerce`, s.ops.token));
-      const eight = ok(await pdf("GET", `/documents/invoices?ids=${ids.join(",")}&layout=a4-8`, s.ops.token));
+      const fourRaw = await pdf("GET", `/documents/invoices?ids=${ids.join(",")}&layout=a4-4&line=ecommerce`, s.ops.token);
+      const eightRaw = await pdf("GET", `/documents/invoices?ids=${ids.join(",")}&layout=a4-8`, s.ops.token);
+      const four = ok(fourRaw);
+      const eight = ok(eightRaw);
+      for (const raw of [fourRaw, eightRaw]) expect(/\/Subtype\s*\/Image/.test(raw.bytes.toString("latin1"))).toBe(true);
       expect(four.pages).toBe(2);
       expect(eight.pages).toBe(1);
       for (const grid of [four, eight]) {
@@ -156,7 +159,8 @@ describe("documents (PDF)", () => {
         expect(pdfHas(grid, "generated")).toBe(false);
         expect(pdfHas(grid, "Delivery invoices")).toBe(false);
         expect(pdfHas(grid, "E-commerce invoices")).toBe(false);
-        expect(pdfHas(grid, "Delivery Fast")).toBe(true);
+        // The brand is the full logo (an image), as on the website; the billing words are not printed (stuck on the parcel).
+        expect(pdfHas(grid, "billed monthly")).toBe(false);
         for (const id of ids) expect(pdfHas(grid, id)).toBe(true);
       }
       expect(ok(await pdf("GET", `/documents/invoices?ids=${ids.join(",")}&layout=pos`, s.owner.token)).pages).toBe(5);

@@ -1,6 +1,7 @@
 import { A4, COLOR, fmtDate, fmtDateTime, MM, PdfWriter, taka } from "../pdf/writer";
 import type { Brand } from "../pdf/layout";
 import { addressText } from "../../../common/address";
+import { receivedBy } from "./shipments";
 
 /** Everything printed on a shipping label. */
 export interface LabelData {
@@ -54,8 +55,7 @@ export function drawLabel(pdf: PdfWriter, brand: Brand, l: LabelData, x: number,
   let cy = y + pad;
 
   // Brand and service
-  pdf.logo(ix, cy - 1, 18);
-  pdf.text(brand.appName, ix + 22, cy + 1, { size: 10.5, bold: true, width: iw * 0.55, maxLines: 1 });
+  pdf.brandMark(brand, ix, cy - 1, 17, { maxW: iw * 0.52, textSize: 10.5 });
   const service = l.service.toUpperCase();
   const sw = Math.min(pdf.measureWidth(service, 8.5, true) + 12, iw * 0.45);
   pdf.box(ix + iw - sw, cy, sw, 16, { fill: COLOR.dark, radius: 2 });
@@ -177,21 +177,13 @@ export function drawLabel(pdf: PdfWriter, brand: Brand, l: LabelData, x: number,
   const noteW = iw - qr - 8;
   const notes = [l.openBox ? "Open box allowed: recipient may check contents before paying." : null, l.instructions ? `Note: ${l.instructions}` : null].filter(Boolean).join(" ");
   // Received by: filled in by hand at the door (above the footer lines, left of the QR code).
-  const rsize = 6.5;
-  const rh = rsize * 2.3 * 3;
+  const rsize = 7;
+  const rh = rsize * 3.2 * 2;
   const rTop = Math.max(bottom - 22 - rh, Math.min(cy + 2, bottom - 18 - rh));
   const receiver = true;
   if (receiver) {
-    const row = rsize * 2.3;
-    const fill = (label: string, fx: number, fy: number, fw: number) => {
-      pdf.text(label, fx, fy, { size: rsize, bold: true, color: COLOR.muted, width: fw, maxLines: 1 });
-      const lw = Math.min(pdf.measureWidth(label, rsize, true) + 3, fw - 8);
-      pdf.line(fx + lw, fy + rsize, fx + fw, fy + rsize, { color: COLOR.muted, width: 0.5, dash: 1.5 });
-    };
-    fill("Received by (Name):", ix, rTop, noteW);
-    fill("Relation:", ix, rTop + row, noteW * 0.5 - 4);
-    fill("Date:", ix + noteW * 0.5, rTop + row, noteW * 0.5);
-    fill("Identification:", ix, rTop + row * 2, noteW);
+    // Two lines like the invoices: name; then relation, date and identification.
+    receivedBy(pdf, ix, rTop, noteW, rsize);
   }
   const room = Math.max(0, Math.floor(((receiver ? rTop - 3 : qrY + qr - 18) - cy) / (7.5 * 1.3)));
   if (notes && room > 0) pdf.text(notes, ix, cy, { size: 7.5, width: noteW, maxLines: Math.min(room, 4) });

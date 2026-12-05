@@ -33,34 +33,37 @@ export type InvoiceLayout = "a4" | "a4-4" | "a4-8" | "pos";
 const isDoc = (s: ShipmentDoc) => s.line === "document";
 
 /** A caption followed by a dotted line to fill in by hand, ending at x + w. */
-function fillIn(pdf: PdfWriter, label: string, x: number, y: number, w: number, size: number) {
-  pdf.text(label, x, y, { size, bold: true, color: COLOR.muted, width: w, maxLines: 1 });
+export function fillIn(pdf: PdfWriter, label: string, x: number, y: number, w: number, size: number) {
+  pdf.text(label, x, y, { size, bold: true, color: COLOR.ink, width: w, maxLines: 1 });
   const lw = Math.min(pdf.measureWidth(label, size, true) + 4, w - 10);
-  pdf.line(x + lw, y + size, x + w, y + size, { color: COLOR.muted, width: 0.6, dash: 1.5 });
+  pdf.line(x + lw, y + size, x + w, y + size, { color: COLOR.muted, width: 0.7, dash: 1.5 });
 }
 
 /**
- * The receiver's details, written by hand at the door:
- *   Received by (Name): ......................
- *   Relation: ............ Date: ............
- *   Identification: ..........................
+ * The receiver's details, written by hand at the door, on two lines with room to write between them:
+ *   Received by (Name): ................  Signature: .........
+ *   Relation: ........  Date: ........  Identification: ........
  * Returns the height used.
  */
-function receivedBy(pdf: PdfWriter, x: number, y: number, w: number, size: number, opts: { signature?: boolean; row?: number } = {}) {
-  const row = opts.row ?? size * 2.3;
-  let cy = y;
-  fillIn(pdf, "Received by (Name):", x, cy, w, size);
-  cy += row;
-  fillIn(pdf, "Relation:", x, cy, w * 0.5 - 6, size);
-  fillIn(pdf, "Date:", x + w * 0.5, cy, w * 0.5, size);
-  cy += row;
-  fillIn(pdf, "Identification:", x, cy, w, size);
-  cy += row;
+export function receivedBy(pdf: PdfWriter, x: number, y: number, w: number, size: number, opts: { signature?: boolean; row?: number } = {}) {
+  const row = opts.row ?? size * 3.2;
+  const gap = 8;
   if (opts.signature) {
-    fillIn(pdf, "Signature:", x, cy, w, size);
-    cy += row;
-  }
-  return cy - y;
+    fillIn(pdf, "Received by (Name):", x, y, w * 0.62 - gap, size);
+    fillIn(pdf, "Signature:", x + w * 0.62, y, w * 0.38, size);
+  } else fillIn(pdf, "Received by (Name):", x, y, w, size);
+  // Second line: each of the 3 gets the same room to write after its label.
+  const cy = y + row;
+  const labels = ["Relation:", "Date:", "Identification:"];
+  const lws = labels.map(l => pdf.measureWidth(l, size, true) + 4);
+  const blank = Math.max(10, (w - gap * 2 - lws.reduce((a, b) => a + b, 0)) / 3);
+  let cx = x;
+  labels.forEach((l, i) => {
+    const cw = i === 2 ? x + w - cx : lws[i] + blank;
+    fillIn(pdf, l, cx, cy, cw, size);
+    cx += cw + gap;
+  });
+  return row * 2;
 }
 
 const KIND: Record<ShipmentDoc["line"], string> = {
@@ -257,8 +260,7 @@ function quarterInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number,
   const bottom = y + h - pad;
   pdf.box(x, y, w, h, { stroke: "#aeb7c2", width: 0.8, radius: 3 });
   let cy = y + pad;
-  pdf.logo(ix, cy - 1, 16);
-  pdf.text(brand.appName, ix + 20, cy, { size: 10, bold: true, width: iw * 0.5, maxLines: 1 });
+  pdf.brandMark(brand, ix, cy - 2, 16, { maxW: iw * 0.45, textSize: 10 });
   pdf.text(KIND[s.line].toUpperCase(), ix + iw * 0.45, cy + 1, { size: 6.5, bold: true, width: iw * 0.55, align: "right", maxLines: 2 });
   cy += 20;
   pdf.line(ix, cy, ix + iw, cy, { color: "#d5dbe2", width: 0.6 });
@@ -305,7 +307,7 @@ function quarterInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number,
   let ty = cy;
   ty += pdf.text(s.recipient.name ?? "Recipient pending", tx, ty, { size: 7.8, bold: true, width: half, maxLines: 1 });
   ty += pdf.text(s.recipient.phone ?? "Phone pending", tx, ty, { size: 7.5, bold: true, width: half, maxLines: 1 });
-  ty += pdf.text(addressText(s.address.street, s.address.area, s.address.zone, s.address.district) || "Address pending", tx, ty, { size: 6.8, color: COLOR.muted, width: half, maxLines: 3 });
+  ty += pdf.text(addressText(s.address.street, s.address.area, s.address.zone, s.address.district) || "Address pending", tx, ty, { size: 8, color: COLOR.ink, width: half, maxLines: 3 });
   if (s.destHub) ty += pdf.text(`Destination hub: ${s.destHub.name}`, tx, ty, { size: 6.5, color: COLOR.muted, width: half, maxLines: 1 });
   cy = Math.max(fy, ty) + 5;
   pdf.line(ix, cy, ix + iw, cy, { color: "#d5dbe2", width: 0.6 });
@@ -325,11 +327,12 @@ function quarterInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number,
   }
   cy += 3;
 
-  // The bottom: "Received by" lines on the left, QR on the right, payment under them.
+  // The bottom: "Received by" lines across the whole slip (room to write), the QR just above them on the right.
   const qr = 48;
-  const rrow = 13;
-  const rTop = bottom - 12 - rrow * 4;
-  const priceEnd = rTop - 6;
+  const rrow = 21;
+  const rTop = bottom - 6 - rrow * 2;
+  const qrY = rTop - 12 - qr;
+  const priceEnd = qrY - 4;
   // Price lines and totals while there is room.
   if (charge) {
     pdf.line(ix, cy, ix + iw, cy, { color: "#d5dbe2", width: 0.6 });
@@ -353,10 +356,9 @@ function quarterInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number,
     pdf.text(taka(s.codAmount), ix + iw * 0.7, cy + 1, { size: 7, bold: true, width: iw * 0.3 - 3, align: "right" });
     cy += 11;
   }
-  receivedBy(pdf, ix, Math.max(cy + 4, rTop), iw - qr - 8, 6.5, { signature: true, row: rrow });
-  pdf.qr(s.trackingUrl, ix + iw - qr, bottom - 12 - qr, qr);
-  pdf.text("Scan to track", ix + iw - qr, bottom - 10, { size: 5.5, color: COLOR.muted, width: qr, align: "center" });
-  pdf.text(s.payment, ix, bottom - 8, { size: 6.8, bold: true, width: iw - qr - 8, maxLines: 1 });
+  receivedBy(pdf, ix, rTop, iw, 7.5, { signature: true, row: rrow });
+  pdf.qr(s.trackingUrl, ix + iw - qr, qrY, qr);
+  pdf.text("Scan to track", ix + iw - qr - 10, qrY + qr + 1, { size: 5.5, color: COLOR.muted, width: qr + 20, align: "center" });
 }
 
 /** 8 per A4 page: a compact slip in a grid cell (the dense layout). */
@@ -367,8 +369,7 @@ function cellInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number, y:
   const iw = w - pad * 2;
   pdf.box(x, y, w, h, { stroke: "#aeb7c2", width: 0.8, radius: 3 });
   let cy = y + pad;
-  pdf.logo(ix, cy - 1, dense ? 13 : 17);
-  pdf.text(brand.appName, ix + (dense ? 16 : 21), cy, { size: dense ? 8 : 10, bold: true, width: iw * 0.5, maxLines: 1 });
+  pdf.brandMark(brand, ix, cy - 2, dense ? 13 : 16, { maxW: iw * 0.45, textSize: dense ? 8 : 10 });
   pdf.text(KIND[s.line].toUpperCase(), ix + iw * 0.45, cy + 1, { size: dense ? 5.5 : 6.5, bold: true, width: iw * 0.55, align: "right", maxLines: 2 });
   cy += dense ? 16 : 22;
   pdf.barcode(s.trackingId, ix, cy, iw, dense ? 20 : 34);
@@ -383,7 +384,7 @@ function cellInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number, y:
   const a = pdf.text(`${s.merchant}${s.merchantCode ? ` (${s.merchantCode})` : ""}`, ix, cy, { size: fs, bold: true, width: half, maxLines: 3 });
   const b = pdf.text(`${s.recipient.name ?? "Recipient pending"} · ${s.recipient.phone ?? "phone pending"}`, ix + half + 6, cy, { size: fs, bold: true, width: half, maxLines: 2 });
   cy += Math.max(a, b);
-  cy += pdf.text(addressText(s.address.street, s.address.area, s.address.zone, s.address.district) || "Address pending", ix + half + 6, cy, { size: fs - 0.5, width: half, maxLines: dense ? 2 : 3, color: COLOR.muted });
+  cy += pdf.text(addressText(s.address.street, s.address.area, s.address.zone, s.address.district) || "Address pending", ix + half + 6, cy, { size: dense ? 7.5 : 8.5, width: half, maxLines: dense ? 2 : 3, color: COLOR.ink });
   cy += 4;
   const hubReceived = fmtDate(s.hubReceivedAt);
   const grid: [string, string][] = [
@@ -419,9 +420,9 @@ function cellInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number, y:
   }
   // "Received by" lines, filled in by hand at the door, just above the footer.
   // Always printed: on 8 per page it moves up under the details when they run long.
-  const rsize = dense ? 6 : 7;
-  const rrow = dense ? 12 : rsize * 2.3;
-  const rh = rrow * 3;
+  const rsize = dense ? 7 : 8;
+  const rrow = dense ? 17 : rsize * 3.2;
+  const rh = rrow * 2;
   const rTop = dense ? Math.max(cy + 2, y + h - pad - 10 - rh) : y + h - pad - 58 - rh;
   const roomForReceiver = dense || cy + 2 <= rTop;
   if (roomForReceiver) receivedBy(pdf, ix, rTop, iw, rsize, { row: rrow });
@@ -437,11 +438,11 @@ function cellInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number, y:
     const qr = 46;
     if (cy + qr < y + h - pad) {
       pdf.qr(s.trackingUrl, ix + iw - qr, y + h - pad - qr, qr);
-      pdf.text(s.payment, ix, y + h - pad - 20, { size: 6.8, bold: true, width: iw - qr - 6, maxLines: 1 });
       pdf.text(`Booked ${fmtDate(s.bookedAt)}${s.orderRef ? ` · ref ${s.orderRef}` : ""}`, ix, y + h - pad - 10, { size: 6.3, color: COLOR.muted, width: iw - qr - 6, maxLines: 1 });
     }
   } else {
-    const foot = `${s.incomplete ? "DETAILS PENDING · " : ""}${s.payment} · booked ${fmtDate(s.bookedAt)}`;
+    // No billing words (prepaid, billed monthly…): the slip is stuck on the parcel.
+    const foot = `${s.incomplete ? "DETAILS PENDING · " : ""}Booked ${fmtDate(s.bookedAt)}`;
     if (rTop + rh + 7 <= y + h - pad) pdf.text(foot, ix, y + h - pad - 7, { size: 5.8, bold: s.incomplete, color: s.incomplete ? COLOR.danger : COLOR.muted, width: iw, maxLines: 1 });
   }
 }
@@ -455,7 +456,10 @@ function posReceipt(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, draw: boolean)
   const iw = POS_W - pad * 2;
   let y = pad;
   const t = (text: string, o: Parameters<PdfWriter["text"]>[3]) => (draw ? pdf.text(text, pad, y, { width: iw, ...o }) : pdf.measure(text, { width: iw, ...o }));
-  y += t(brand.appName, { size: 12, bold: true, align: "center" });
+  if (brand.logo) {
+    if (draw) pdf.brandMark(brand, pad, y, 22, { maxW: iw, align: "center" });
+    y += 26;
+  } else y += t(brand.appName, { size: 12, bold: true, align: "center" });
   if (brand.support) y += t(`Support: ${brand.support}`, { size: 7, align: "center", color: COLOR.muted, maxLines: 2 });
   if (brand.bin && brand.vatRate > 0) y += t(`BIN ${brand.bin}`, { size: 7, align: "center", color: COLOR.muted });
   y += 4;
@@ -513,7 +517,7 @@ function posReceipt(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, draw: boolean)
   if (s.incomplete) y += t("DETAILS PENDING", { size: 9, bold: true, align: "center", color: COLOR.danger });
   // Received by: filled in by hand at the door.
   y += 6;
-  for (const line of ["Received by (Name): ...................................", "Relation: .................. Date: ....................", "Identification: ......................................"]) y += t(line, { size: 7.5, maxLines: 1 }) + 4;
+  for (const line of ["Received by (Name): ...................................", "Relation: ....... Date: ....... Identification: ......."]) y += t(line, { size: 7.5, maxLines: 1 }) + 9;
   if (draw) pdf.qr(s.trackingUrl, pad + iw / 2 - 30, y + 4, 60);
   y += 66;
   y += t("Scan to track · thank you", { size: 7, align: "center", color: COLOR.muted });

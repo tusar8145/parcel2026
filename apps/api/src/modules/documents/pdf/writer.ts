@@ -44,13 +44,31 @@ export function loadFonts(): Record<FontKey, Buffer> {
   return fontCache;
 }
 
+/** The company's full logo (wordmark and star, as on the website) for printed documents: assets/brand/logo.png. */
+let defaultLogo: Buffer | null | undefined;
+export function defaultBrandLogo(): Buffer | null {
+  if (defaultLogo !== undefined) return defaultLogo;
+  defaultLogo = null;
+  let dir = __dirname;
+  for (let i = 0; i < 8; i++) {
+    const file = join(dir, "assets", "brand", "logo.png");
+    if (existsSync(file)) {
+      defaultLogo = readFileSync(file);
+      break;
+    }
+    dir = dirname(dir);
+  }
+  return defaultLogo;
+}
+
 export const MM = 72 / 25.4;
 export const A4: [number, number] = [595.28, 841.89];
 
+// Secondary text stays dark enough to read on an office laser / thermal print (light greys fade out on paper).
 export const COLOR = {
   ink: "#182230",
-  muted: "#5f6b7a",
-  faint: "#8a94a3",
+  muted: "#2f3a47",
+  faint: "#46515e",
   line: "#d5dbe3",
   soft: "#f3f5f8",
   brand: "#d69e00",
@@ -298,6 +316,31 @@ export class PdfWriter {
     }
     this.doc.fill();
     this.doc.restore();
+  }
+
+  /**
+   * The company's mark at the top of a document: its full logo (`logo`, fitted in maxW × h, left or centred), or
+   * when there is none the star and the name. Returns the width used.
+   */
+  brandMark(brand: { appName: string; logo?: Buffer | null }, x: number, y: number, h: number, o: { maxW: number; textSize?: number; align?: "left" | "center" }) {
+    if (brand.logo) {
+      try {
+        const img = (this.doc as unknown as { openImage(src: Buffer): { width: number; height: number } }).openImage(brand.logo);
+        const scale = Math.min(h / img.height, o.maxW / img.width);
+        const iw = img.width * scale;
+        const ix = o.align === "center" ? x + (o.maxW - iw) / 2 : x;
+        (this.doc as unknown as { image(src: unknown, x: number, y: number, o: { width: number }): void }).image(img, ix, y + (h - img.height * scale) / 2, { width: iw });
+        return iw;
+      } catch {
+        /* not a PNG / JPEG: the star and the name below */
+      }
+    }
+    const size = o.textSize ?? h * 0.62;
+    const w = h + 4 + this.measureWidth(brand.appName, size, true);
+    const sx = o.align === "center" ? x + Math.max(0, (o.maxW - w) / 2) : x;
+    this.logo(sx, y, h);
+    this.text(brand.appName, sx + h + 4, y + (h - size) / 2 - 1, { size, bold: true, width: Math.max(10, o.maxW - h - 4), maxLines: 1 });
+    return Math.min(w, o.maxW);
   }
 
   /** The logo's star, `size` points wide. */

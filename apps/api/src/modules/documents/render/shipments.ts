@@ -32,35 +32,39 @@ export type InvoiceLayout = "a4" | "a4-4" | "a4-8" | "pos";
 /** Banking & Financial consignments carry no COD, weight or product type; e-commerce and customer parcels do. */
 const isDoc = (s: ShipmentDoc) => s.line === "document";
 
-/** A caption followed by a dotted line to fill in by hand, ending at x + w. */
-export function fillIn(pdf: PdfWriter, label: string, x: number, y: number, w: number, size: number) {
-  pdf.text(label, x, y, { size, bold: true, color: COLOR.ink, width: w, maxLines: 1 });
-  const lw = Math.min(pdf.measureWidth(label, size, true) + 4, w - 10);
+/**
+ * A caption followed by a dotted line to fill in by hand, ending at x + w. The caption looks like the print's other
+ * field captions ("DOCUMENT TYPE": small, bold, grey) at labelSize; the line sits where text of `size` would end.
+ */
+export function fillIn(pdf: PdfWriter, label: string, x: number, y: number, w: number, size: number, labelSize = size) {
+  pdf.text(label, x, y + (size - labelSize), { size: labelSize, bold: true, color: COLOR.faint, width: w, maxLines: 1 });
+  const lw = Math.min(pdf.measureWidth(label, labelSize, true) + 4, w - 10);
   pdf.line(x + lw, y + size, x + w, y + size, { color: COLOR.muted, width: 0.7, dash: 1.5 });
 }
 
 /**
  * The receiver's details, written by hand at the door, on two lines with room to write between them:
  *   Received by (Name): ................  Signature: .........
- *   Relation: ........  Date: ........  Identification: ........
- * Returns the height used.
+ *   Relation: ........  Date: ........
+ * `label` is the caption size (the print's "DOCUMENT TYPE" captions). Returns the height used.
  */
-export function receivedBy(pdf: PdfWriter, x: number, y: number, w: number, size: number, opts: { signature?: boolean; row?: number } = {}) {
+export function receivedBy(pdf: PdfWriter, x: number, y: number, w: number, size: number, opts: { signature?: boolean; row?: number; label?: number } = {}) {
   const row = opts.row ?? size * 3.2;
+  const ls = opts.label ?? size;
   const gap = 8;
   if (opts.signature) {
-    fillIn(pdf, "Received by (Name):", x, y, w * 0.62 - gap, size);
-    fillIn(pdf, "Signature:", x + w * 0.62, y, w * 0.38, size);
-  } else fillIn(pdf, "Received by (Name):", x, y, w, size);
-  // Second line: each of the 3 gets the same room to write after its label.
+    fillIn(pdf, "Received by (Name):", x, y, w * 0.62 - gap, size, ls);
+    fillIn(pdf, "Signature:", x + w * 0.62, y, w * 0.38, size, ls);
+  } else fillIn(pdf, "Received by (Name):", x, y, w, size, ls);
+  // Second line: Relation and Date, each with the same room to write after its label.
   const cy = y + row;
-  const labels = ["Relation:", "Date:", "Identification:"];
-  const lws = labels.map(l => pdf.measureWidth(l, size, true) + 4);
-  const blank = Math.max(10, (w - gap * 2 - lws.reduce((a, b) => a + b, 0)) / 3);
+  const labels = ["Relation:", "Date:"];
+  const lws = labels.map(l => pdf.measureWidth(l, ls, true) + 4);
+  const blank = Math.max(10, (w - gap - lws.reduce((a, b) => a + b, 0)) / 2);
   let cx = x;
   labels.forEach((l, i) => {
-    const cw = i === 2 ? x + w - cx : lws[i] + blank;
-    fillIn(pdf, l, cx, cy, cw, size);
+    const cw = i === labels.length - 1 ? x + w - cx : lws[i] + blank;
+    fillIn(pdf, l, cx, cy, cw, size, ls);
     cx += cw + gap;
   });
   return row * 2;
@@ -216,7 +220,7 @@ function fullInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, meta: DocMeta
   // At the door: who received it (by hand), and the rider's signature.
   const sy = Math.min(Math.max(y + 70, 0), pdf.height - 150);
   pdf.text("RECEIVED BY", x, sy, { size: 7, bold: true, color: COLOR.faint });
-  receivedBy(pdf, x, sy + 12, w * 0.6, 8.5, { signature: true });
+  receivedBy(pdf, x, sy + 12, w * 0.6, 8.5, { signature: true, label: 6.5 });
   const rx = x + w * 0.68;
   const rw = w - w * 0.68;
   pdf.line(rx, sy + 70, rx + rw, sy + 70, { color: COLOR.muted, width: 0.8 });
@@ -356,7 +360,7 @@ function quarterInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number,
     pdf.text(taka(s.codAmount), ix + iw * 0.7, cy + 1, { size: 7, bold: true, width: iw * 0.3 - 3, align: "right" });
     cy += 11;
   }
-  receivedBy(pdf, ix, rTop, iw, 7.5, { signature: true, row: rrow });
+  receivedBy(pdf, ix, rTop, iw, 7.5, { signature: true, row: rrow, label: 6 });
   pdf.qr(s.trackingUrl, ix + iw - qr, qrY, qr);
   pdf.text("Scan to track", ix + iw - qr - 10, qrY + qr + 1, { size: 5.5, color: COLOR.muted, width: qr + 20, align: "center" });
 }
@@ -425,7 +429,7 @@ function cellInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number, y:
   const rh = rrow * 2;
   const rTop = dense ? Math.max(cy + 2, y + h - pad - 10 - rh) : y + h - pad - 58 - rh;
   const roomForReceiver = dense || cy + 2 <= rTop;
-  if (roomForReceiver) receivedBy(pdf, ix, rTop, iw, rsize, { row: rrow });
+  if (roomForReceiver) receivedBy(pdf, ix, rTop, iw, rsize, { row: rrow, label: dense ? 5.3 : 6 });
   if (!dense) {
     // Price lines while there is room above the QR code.
     const room = roomForReceiver ? rTop - 4 : y + h - pad - 58;
@@ -517,7 +521,7 @@ function posReceipt(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, draw: boolean)
   if (s.incomplete) y += t("DETAILS PENDING", { size: 9, bold: true, align: "center", color: COLOR.danger });
   // Received by: filled in by hand at the door.
   y += 6;
-  for (const line of ["Received by (Name): ...................................", "Relation: ....... Date: ....... Identification: ......."]) y += t(line, { size: 7.5, maxLines: 1 }) + 9;
+  for (const line of ["Received by (Name): ...................................", "Relation: ................ Date: ................"]) y += t(line, { size: 7, color: COLOR.faint, maxLines: 1 }) + 9;
   if (draw) pdf.qr(s.trackingUrl, pad + iw / 2 - 30, y + 4, 60);
   y += 66;
   y += t("Scan to track · thank you", { size: 7, align: "center", color: COLOR.muted });
@@ -544,12 +548,17 @@ export function drawShipmentInvoices(pdf: PdfWriter, brand: Brand, items: Shipme
   const per = layout === "a4-4" ? 4 : 8;
   const cols = 2;
   const rows = per / cols;
-  const gap = 10;
-  const edge = MARGIN - 6;
-  const cw = (A4[0] - edge * 2 - gap) / cols;
+  // Room to cut: the page is split into equal pieces (cut on the faint dashed lines) and each slip sits in the
+  // middle of its piece with the same white margin on every side, so it stays centred after cutting.
+  const edge = 14;
+  const gap = edge * 2;
+  const cw = (A4[0] - edge * 2 - gap * (cols - 1)) / cols;
   const ch = (A4[1] - edge * 2 - gap * (rows - 1)) / rows;
   for (let i = 0; i < items.length; i += per) {
     pdf.addPage();
+    const cut = { color: "#b8c0ca", width: 0.5, dash: 3 };
+    pdf.line(A4[0] / 2, 4, A4[0] / 2, A4[1] - 4, cut);
+    for (let r = 1; r < rows; r++) pdf.line(4, (A4[1] / rows) * r, A4[0] - 4, (A4[1] / rows) * r, cut);
     items.slice(i, i + per).forEach((s, k) => {
       const cx = edge + (k % cols) * (cw + gap);
       const cy = edge + Math.floor(k / cols) * (ch + gap);

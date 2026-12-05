@@ -183,7 +183,7 @@ export function drawLabel(pdf: PdfWriter, brand: Brand, l: LabelData, x: number,
   const receiver = true;
   if (receiver) {
     // Two lines like the invoices: name; then relation, date and identification.
-    receivedBy(pdf, ix, rTop, noteW, rsize);
+    receivedBy(pdf, ix, rTop, noteW, rsize, { label: 6 });
   }
   const room = Math.max(0, Math.floor(((receiver ? rTop - 3 : qrY + qr - 18) - cy) / (7.5 * 1.3)));
   if (notes && room > 0) pdf.text(notes, ix, cy, { size: 7.5, width: noteW, maxLines: Math.min(room, 4) });

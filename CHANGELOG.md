@@ -7,6 +7,11 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.68.2 — 2026-12-05
+- Prints: "Received by" asks only for the name (and signature), relation and date; Identification is gone.
+- Prints: the "Received by", "Relation" and "Date" captions are small and grey like the other field captions ("DOCUMENT TYPE").
+- ×4 and ×8 per page: each slip sits in the middle of its own equal piece of the page with the same margin all round, and faint dashed lines show where to cut.
+
 ## 1.68.1 — 2026-12-05
 - Prints: grey text is darker so it reads clearly on paper, the delivery address too.
 - Prints: "Received by (Name)" on the first line; Relation, Date and Identification together on the second, with room to write between the lines (×4, ×8, labels, A4 and POS).

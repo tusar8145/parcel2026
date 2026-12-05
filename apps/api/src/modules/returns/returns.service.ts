@@ -42,14 +42,19 @@ const SCHEDULABLE: ParcelStatus[] = ["AT_HUB", "RETRY_SCHEDULED", "EXCEPTION"];
 const reason = z.string().trim().min(3, "Enter the reason (at least 3 characters)").max(300, "Use at most 300 characters");
 
 /** Scan desk → Return rider assign: the scanned parcel joins the rider's planned run for its merchant (created when none). */
-export const deskReturnAssignSchema = z.object({
-  code: z.string().trim().min(3).max(64),
-  riderId: z.uuid("Choose the rider"),
-  hubId: z.uuid().optional(),
-  /** For parcels without a return reason yet. */
-  reason: reason.optional(),
-  source: z.enum(["CAMERA", "KEYBOARD", "MANUAL"]).default("KEYBOARD"),
-});
+export const deskReturnAssignSchema = z
+  .object({
+    code: z.string().trim().min(3).max(64),
+    /** Required unless `complete`: the rider taking the returns. */
+    riderId: z.uuid("Choose the rider").optional(),
+    hubId: z.uuid().optional(),
+    /** For parcels without a return reason yet. */
+    reason: reason.optional(),
+    /** Return complete too: the parcel is returned to its merchant at once (no run to send out, no rider scan). */
+    complete: z.boolean().default(false),
+    source: z.enum(["CAMERA", "KEYBOARD", "MANUAL"]).default("KEYBOARD"),
+  })
+  .refine(v => v.complete || !!v.riderId, { message: "Choose the rider", path: ["riderId"] });
 export const deskReturnRunsQuerySchema = z.object({ hubId: z.uuid().optional() });
 /**
  * Scan desk → Return issue: the scanned parcel goes back to its sender. With a rider, it joins that rider's return run
@@ -542,24 +547,28 @@ export class ReturnsService {
    * this hub, created when there's none (createRun / addToRun, so every return rule applies). Never throws for a
    * parcel problem: the answer says what happened.
    */
-  async deskAssign(actor: Actor, input: z.infer<typeof deskReturnAssignSchema>, meta: RequestMeta) {
+  async deskAssign(actor: Actor, input: Omit<z.infer<typeof deskReturnAssignSchema>, "complete"> & { complete?: boolean }, meta: RequestMeta) {
     const variants = codeVariants(input.code);
     const parcel = await this.prisma.parcel.findFirst({ where: { trackingId: { in: variants } }, select: { trackingId: true, merchantId: true, currentHubId: true, status: true, returnRunId: true, merchant: { select: { name: true } } } });
     if (!parcel) return { ok: false, outcome: "NOT_FOUND", message: `No parcel found for ${variants[0]}.`, code: variants[0] };
     const id = parcel.trackingId;
     if (!parcel.merchantId) return { ok: false, outcome: "NOT_MERCHANT", message: `${id} isn't a merchant parcel; return runs go to merchants.`, code: id };
+    if (parcel.status === "RETURNED") return { ok: true, outcome: "ALREADY_RETURNED", message: `${id} is already returned to the merchant.`, code: id };
     if (parcel.status === "RETURN_SCHEDULED" && parcel.returnRunId) {
+      if (input.complete) return this.deskReturnOne(actor, id, parcel.returnRunId, parcel.merchant?.name, meta);
       const on = await this.prisma.returnRun.findUnique({ where: { id: parcel.returnRunId }, select: { number: true } });
       return { ok: true, outcome: "ALREADY_ON_RUN", message: `${id} is already on return run ${on?.number ?? ""}.`, code: id };
     }
+    if (!input.complete && !input.riderId) return { ok: false, outcome: "REFUSED", message: "Choose the rider taking the returns.", code: id };
     const scope = opsHubScope(actor);
     const hubId = input.hubId ?? (scope?.length === 1 ? scope[0] : (parcel.currentHubId ?? undefined));
     try {
-      const run = await this.prisma.returnRun.findFirst({ where: { merchantId: parcel.merchantId, riderId: input.riderId, status: "PLANNED", ...(hubId ? { hubId } : {}) }, orderBy: { createdAt: "desc" }, select: { id: true } });
+      const run = await this.prisma.returnRun.findFirst({ where: { merchantId: parcel.merchantId, riderId: input.riderId ?? null, status: "PLANNED", ...(hubId ? { hubId } : {}) }, orderBy: { createdAt: "desc" }, select: { id: true } });
       const result = run
         ? await this.addToRun(actor, run.id, { trackingIds: [id], reason: input.reason }, meta)
         : await this.createRun(actor, { merchantId: parcel.merchantId, trackingIds: [id], hubId, riderId: input.riderId, reason: input.reason }, meta);
-      const r = result as { number: string; parcelCount?: number; parcels?: unknown[]; rider?: { label?: string; name?: string } | null };
+      const r = result as { id: string; number: string; parcelCount?: number; parcels?: unknown[]; rider?: { label?: string; name?: string } | null };
+      if (input.complete) return this.deskReturnOne(actor, id, r.id, parcel.merchant?.name, meta);
       const count = r.parcelCount ?? r.parcels?.length;
       return { ok: true, outcome: "ASSIGNED", message: `${id} on return run ${r.number} for ${parcel.merchant?.name ?? "the merchant"}${count ? ` (${count} parcel${count === 1 ? "" : "s"})` : ""}.`, code: id, run: r.number };
     } catch (error) {
@@ -570,6 +579,41 @@ export class ReturnsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Return complete at the desk: this one parcel of the run is RETURNED to its merchant now (the run's other parcels
+   * stay as they are; the run is completed when none is left to return). With a franchise rider on the run, the
+   * rider's return pay and the franchise's commission are recorded as on a completed run.
+   */
+  private async deskReturnOne(actor: Actor, trackingId: string, runId: string, merchantName: string | undefined, meta: RequestMeta) {
+    const after = this.workflow.newAfterCommit();
+    let number = "";
+    let merchantId = "";
+    try {
+      await this.prisma.$transaction(
+        async tx => {
+          const run = await this.runForUpdate(tx, actor, runId);
+          number = run.number;
+          merchantId = run.merchantId;
+          if (run.status !== "PLANNED" && run.status !== "OUT_FOR_RETURN") throw conflict("RUN_CLOSED", `Return run ${run.number} is already ${run.status.toLowerCase()}`);
+          const parcel = await tx.parcel.findFirst({ where: { trackingId, returnRunId: runId, status: "RETURN_SCHEDULED" } });
+          if (!parcel) throw conflict("NOT_ON_RUN", `It isn't waiting on return run ${run.number}`);
+          const returned = await this.workflow.transition(tx, parcel, { to: "RETURNED", actorRole: "ops", data: { deliveredAt: null }, metadata: { returnRunId: runId, desk: true } }, actor, meta, after);
+          if (run.riderId) await recordFranchiseReturn(tx, this.ledger, { riderId: run.riderId, parcel: returned });
+          const left = await tx.parcel.count({ where: { returnRunId: runId, status: "RETURN_SCHEDULED" } });
+          if (!left) await tx.returnRun.update({ where: { id: runId }, data: { status: "COMPLETED", completedAt: operationNow() } });
+          await this.audit.record(actor, { action: "return_run.desk_return", entityType: "return_run", entityId: runId, data: { trackingId, completed: !left } }, meta, tx);
+        },
+        { timeout: 30_000 },
+      );
+    } catch (error) {
+      if (error instanceof AppError) return { ok: false, outcome: "REFUSED", message: `${trackingId}: ${this.problemOf(error)}`, code: trackingId };
+      throw error;
+    }
+    await this.workflow.flush(after);
+    this.publishRun(runId, merchantId);
+    return { ok: true, outcome: "RETURNED", message: `${trackingId} returned to ${merchantName ?? "the merchant"} (return run ${number}).`, code: trackingId, run: number };
   }
 
   /** The planned return runs of the desk's hub(s), to send out. */

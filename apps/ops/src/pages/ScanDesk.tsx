@@ -48,6 +48,8 @@ interface TabCfg {
   riderRequired?: boolean;
   returnReason?: boolean;
   runs?: boolean;
+  /** Return rider assign: the "Return complete too" checkbox. */
+  completeOption?: boolean;
   /** Shows the returns held at this hub (GET /hub-desk/returns-summary). */
   waiting?: boolean;
 }
@@ -88,13 +90,14 @@ const TABS: Record<Part, TabCfg> = {
     path: "return-assign",
     title: "Return rider assign",
     subtitle: "Parcels going back to their merchants: choose the rider, then scan. Each parcel joins that rider's return run for its merchant (one run per merchant). Send the runs out below when the rider leaves.",
-    done: ["ASSIGNED"],
+    done: ["ASSIGNED", "RETURNED"],
     counter: "assigned",
     rider: true,
     riderRequired: true,
     returnReason: true,
     hub: true,
     runs: true,
+    completeOption: true,
     hint: "The reason is used only for parcels nobody asked to return yet. The rider sees the returns in the rider app and scans each parcel the merchant takes back (Returned to merchant); or do it for the rider on Rider operation › Returned to merchant.",
   },
 };
@@ -117,6 +120,8 @@ const desk = {
   riderId: "",
   toHubId: "",
   returnReason: "",
+  /** Return rider assign: "Return complete too" (the parcel is returned to its merchant at once; rider and hub optional). */
+  returnComplete: false,
   log: Object.fromEntries(Object.keys(TABS).map(k => [k, [] as LogEntry[]])) as Record<Part, LogEntry[]>,
   count: Object.fromEntries(Object.keys(TABS).map(k => [k, 0])) as Record<Part, number>,
   queue: Promise.resolve() as Promise<unknown>,
@@ -197,7 +202,9 @@ function HubDeskTab({ part }: { part: Part }) {
     const body: Record<string, unknown> = { code, source };
     const hub = t.hub ? own?.id || desk.hubId || undefined : undefined;
     if (hub) body.hubId = hub;
-    if (t.riderRequired && !desk.riderId) {
+    const completing = !!t.completeOption && desk.returnComplete;
+    if (completing) body.complete = true;
+    if (t.riderRequired && !completing && !desk.riderId) {
       box.current?.feedback(false, "Choose the rider first, then scan.");
       return add({ tone: "bad", message: "Choose the rider first, then scan.", at: new Date() });
     }
@@ -260,9 +267,9 @@ function HubDeskTab({ part }: { part: Part }) {
           ) : null}
           {t.rider ? (
             <label className="field">
-              <span>{part === "returnassign" ? "Rider taking the returns" : "Rider"}</span>
+              <span>{part === "returnassign" ? `Rider taking the returns${t.completeOption && desk.returnComplete ? " (optional)" : ""}` : "Rider"}</span>
               <Select className="select" value={desk.riderId} onChange={e => set({ riderId: e.target.value })}>
-                <option value="">— Choose the rider —</option>
+                <option value="">{t.completeOption && desk.returnComplete ? "— No rider —" : "— Choose the rider —"}</option>
                 {riders.map(r => (
                   <option key={r.id} value={r.id}>
                     {`${r.label || `${r.code} · ${r.name}`}${r.hub?.name ? ` · ${r.hub.name}` : ""}`}
@@ -283,6 +290,11 @@ function HubDeskTab({ part }: { part: Part }) {
             </label>
           ) : null}
         </div>
+        {t.completeOption ? (
+          <label className="check" style={{ marginTop: 12, fontWeight: 600 }}>
+            <input type="checkbox" checked={desk.returnComplete} onChange={e => set({ returnComplete: e.target.checked })} /> Return complete too: each scanned parcel is returned to its merchant at once (rider and hub optional)
+          </label>
+        ) : null}
         <div style={{ marginTop: 14 }}>
           <ScanInput ref={box} onScan={scan} id="hdScan" />
         </div>

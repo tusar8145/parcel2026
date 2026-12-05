@@ -7,6 +7,9 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.69.0 — 2026-12-06
+- Scan desk › Return rider assign: new "Return complete too" checkbox. Each scanned parcel is returned to its merchant at once, no return run to send out and no rider scan. The rider and the hub are optional then; with a rider, the rider's return pay counts as before.
+
 ## 1.68.3 — 2026-12-05
 - ×4 per page: the QR code and "Scan to track" sit higher, well clear of the "Received by" line.
 

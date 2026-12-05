@@ -102,4 +102,37 @@ describe("returns through the central hub", () => {
     const refused = await ctx.api("POST", "/hub-desk/return-issue", { token: centralOperator.token, body: { code: fresh, reason: "Recipient refused" } });
     expect(refused.body, JSON.stringify(refused.body)).toMatchObject({ ok: false, outcome: "OTHER_HUB" });
   });
+
+  it("Return rider assign with Return complete: returned at once, rider and hub optional", async () => {
+    const s = await setup();
+    const noRider = await atBranch(s);
+    const withRider = await atBranch(s);
+    const onRun = await atBranch(s);
+    const stays = await atBranch(s);
+
+    // Without the checkbox the rider is still required.
+    const needsRider = await ctx.api("POST", "/hub-desk/return-assign", { token: s.ops.token, body: { code: noRider, reason: "Recipient refused" } });
+    expect(needsRider.status).toBe(422);
+    expect(await parcel(s, noRider)).toMatchObject({ status: "AT_HUB" });
+
+    // No rider, no hub: returned to the merchant now, on a completed run of its own.
+    expect(await post(s, "/hub-desk/return-assign", { code: noRider, reason: "Recipient refused", complete: true })).toMatchObject({ ok: true, outcome: "RETURNED" });
+    expect(await parcel(s, noRider)).toMatchObject({ status: "RETURNED" });
+    expect(await post(s, "/hub-desk/return-assign", { code: noRider, complete: true })).toMatchObject({ ok: true, outcome: "ALREADY_RETURNED" });
+
+    // With a rider and hub: returned too.
+    expect(await post(s, "/hub-desk/return-assign", { code: withRider, hubId: s.branch.id, riderId: s.rider.rider.id, reason: "Recipient refused", complete: true })).toMatchObject({ ok: true, outcome: "RETURNED" });
+    expect(await parcel(s, withRider)).toMatchObject({ status: "RETURNED" });
+
+    // Already on a planned run: only the scanned parcel is returned; the other stays on the run until it's done.
+    for (const id of [onRun, stays]) expect(await post(s, "/hub-desk/return-assign", { code: id, hubId: s.branch.id, riderId: s.rider.rider.id, reason: "Recipient refused" })).toMatchObject({ ok: true, outcome: "ASSIGNED" });
+    expect(await post(s, "/hub-desk/return-assign", { code: onRun, complete: true })).toMatchObject({ ok: true, outcome: "RETURNED" });
+    expect(await parcel(s, onRun)).toMatchObject({ status: "RETURNED" });
+    expect(await parcel(s, stays)).toMatchObject({ status: "RETURN_SCHEDULED" });
+    const run = await ctx.prisma.parcel.findUnique({ where: { trackingId: stays }, select: { returnRun: { select: { status: true } } } });
+    expect(run?.returnRun?.status).toBe("PLANNED");
+    expect(await post(s, "/hub-desk/return-assign", { code: stays, complete: true })).toMatchObject({ ok: true, outcome: "RETURNED" });
+    const done = await ctx.prisma.parcel.findUnique({ where: { trackingId: stays }, select: { returnRun: { select: { status: true } } } });
+    expect(done?.returnRun?.status).toBe("COMPLETED");
+  });
 });

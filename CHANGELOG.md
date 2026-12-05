@@ -7,6 +7,9 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.68.3 — 2026-12-05
+- ×4 per page: the QR code and "Scan to track" sit higher, well clear of the "Received by" line.
+
 ## 1.68.2 — 2026-12-05
 - Prints: "Received by" asks only for the name (and signature), relation and date; Identification is gone.
 - Prints: the "Received by", "Relation" and "Date" captions are small and grey like the other field captions ("DOCUMENT TYPE").

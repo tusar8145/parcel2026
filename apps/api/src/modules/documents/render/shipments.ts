@@ -335,7 +335,7 @@ function quarterInvoice(pdf: PdfWriter, brand: Brand, s: ShipmentDoc, x: number,
   const qr = 48;
   const rrow = 21;
   const rTop = bottom - 6 - rrow * 2;
-  const qrY = rTop - 12 - qr;
+  const qrY = rTop - 24 - qr; // "Scan to track" well clear of the "Received by" line
   const priceEnd = qrY - 4;
   // Price lines and totals while there is room.
   if (charge) {

@@ -176,32 +176,39 @@ class _Totals extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget card(String label, String value, Color color) => Container(
-      width: 104,
+    Widget card(double width, String label, String value, Color color) => Container(
+      width: width,
+      height: 76,
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: line)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Text(value, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: color)),
+          Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: color)),
         ],
       ),
     );
-    return Wrap(
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Three cards a row, filling the width.
+        final w = (c.maxWidth - 16) / 3;
+        return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
-        card('Riders', '${count(t['active'])} / ${count(t['riders'])}', ink),
-        card('Assigned', count(t['deliveriesAssigned']), ink),
-        card('Out for delivery', count(t['outForDelivery']), info),
-        card('Delivered', count(t['delivered']), good),
-        card('Failed', count(t['failed']), bad),
-        card('Picked up', count(t['pickedUp']), ink),
-        card('COD collected', taka(t['collected']), ink),
-        card('Cash held now', taka(t['holdingNow']), warn),
+        card(w, 'Riders', '${count(t['active'])} / ${count(t['riders'])}', ink),
+        card(w, 'Assigned', count(t['deliveriesAssigned']), ink),
+        card(w, 'Out for delivery', count(t['outForDelivery']), info),
+        card(w, 'Delivered', count(t['delivered']), good),
+        card(w, 'Failed', count(t['failed']), bad),
+        card(w, 'Picked up', count(t['pickedUp']), ink),
+        card(w, 'COD collected', taka(t['collected']), ink),
+        card(w, 'Cash held now', taka(t['holdingNow']), warn),
       ],
+        );
+      },
     );
   }
 }

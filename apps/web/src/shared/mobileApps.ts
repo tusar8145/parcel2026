@@ -6,7 +6,7 @@
 export const MOBILE_APPS = {
   merchant: { href: "/downloads/merchant.apk", fileName: "Merchant-1.6.0.apk", version: "1.6.0", sizeMb: 69 },
   rider: { href: "/downloads/rider.apk", fileName: "Rider-1.10.1.apk", version: "1.10.1", sizeMb: 69 },
-  operations: { href: "/downloads/operations.apk", fileName: "Operations-1.13.0.apk", version: "1.13.0", sizeMb: 71 },
+  operations: { href: "/downloads/operations.apk", fileName: "Operations-1.14.0.apk", version: "1.14.0", sizeMb: 71 },
 } as const;
 
 export type MobileApp = keyof typeof MOBILE_APPS;

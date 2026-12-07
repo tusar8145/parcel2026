@@ -429,17 +429,9 @@ class _ScanTab extends StatelessWidget {
     }
   }
 
-  /// Rider operation: one of your riders, their rider app steps done for them.
+  /// Rider operation: each scanned parcel done for your rider it is assigned to (no rider is chosen).
   Future<void> _riderOperation(BuildContext context) async {
-    final id = await pickFranchiseRider(context, title: 'Which rider?');
-    if (id == null || !context.mounted) return;
-    var label = 'the rider';
-    try {
-      final r = ((await Api.get('/franchise/riders')) as List).cast<Map<String, dynamic>>().where((r) => '${r['id']}' == id).firstOrNull;
-      if (r != null) label = '${r['code']} · ${r['name']}';
-    } catch (_) {}
-    if (!context.mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RiderOperationPage(riderId: id, riderLabel: label, base: '/franchise/rider-op/${Uri.encodeComponent(id)}')));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiderOperationPage(base: '/franchise/rider-op')));
     franchiseChanged.value++;
   }
 
@@ -470,7 +462,7 @@ class _ScanTab extends StatelessWidget {
         _Task(Icons.fiber_new_outlined, warn, 'Assign pickup rider', 'Pickups for your hub: choose the parcels, then your rider.', () => _assignPickup(context)),
         _group('Hub collection', 'The recipient collects at your hub.'),
         _Task(Icons.inventory_outlined, brand, 'Hub collection', 'Scan the parcel; collection code, who collects, COD.', () => _collect(context)),
-        _group('Rider operation', 'Choose your rider and do their rider app steps for them.'),
+        _group('Rider operation', 'Scan a parcel: the step is done for your rider it is assigned to.'),
         _Task(Icons.two_wheeler, brand, 'Rider operation', 'Pickup from merchant, receive from hub, start deliveries, deliver, could not deliver, returned to merchant.', () => _riderOperation(context)),
       ],
     );

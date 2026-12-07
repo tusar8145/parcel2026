@@ -230,7 +230,7 @@ class ScanPage extends StatelessWidget {
           if (await _needHub(context) && context.mounted) await openCnScan(context, hubId: Ops.hubId);
           opsChanged.value++;
         }),
-        const _Group('Rider operation', 'Choose a rider and do their rider app steps for them.'),
+        const _Group('Rider operation', 'Scan a parcel: the step is done for the rider it is assigned to.'),
         _Task(Icons.two_wheeler, brand, 'Rider operation', 'Pickup from merchant, receive from hub, start deliveries, deliver, could not deliver, returned to merchant.', () => openRiderOperation(context), scan: false),
       ],
     );

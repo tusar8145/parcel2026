@@ -638,6 +638,55 @@ export class RiderTasksService {
     };
   }
 
+  /**
+   * Scan desk › Rider operation (no rider chosen): the rider the scanned parcel is assigned to for the step. Pickup:
+   * its pickup rider; delivery (start, deliver, could not deliver): its delivery rider; return: its return run's
+   * rider; no step: by the parcel's status. None: refused (assign one first). The work then goes as for a chosen
+   * rider (riderFor: an active rider within the staff's hubs; the pay and the cash are that rider's).
+   */
+  async assignedRider(actor: UserActor, trackingId: string, step?: "pickup" | "delivery" | "return") {
+    const parcel = await this.parcels.loadForUpdate(actor, trackingId);
+    const kind = step ?? (parcel.status === "RETURN_SCHEDULED" ? "return" : (PICKUP_STATUSES as readonly string[]).includes(parcel.status) ? "pickup" : "delivery");
+    const riderId =
+      kind === "pickup"
+        ? parcel.pickupRiderId
+        : kind === "delivery"
+          ? parcel.deliveryRiderId
+          : parcel.returnRunId
+            ? ((await this.prisma.returnRun.findUnique({ where: { id: parcel.returnRunId }, select: { riderId: true } }))?.riderId ?? null)
+            : null;
+    if (!riderId)
+      throw new AppError(
+        "NO_RIDER_ASSIGNED",
+        kind === "pickup"
+          ? `${parcel.trackingId} isn't assigned to a pickup rider. Assign one first (Assign pickup rider).`
+          : kind === "delivery"
+            ? `${parcel.trackingId} isn't assigned to a delivery rider. Assign one first (Delivery rider assign).`
+            : `${parcel.trackingId} isn't on a rider's return run. Give it to a rider first (Return rider assign).`,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        { step: kind },
+      );
+    await this.riderFor(actor, riderId);
+    const rider = await this.prisma.rider.findUniqueOrThrow({ where: { id: riderId }, select: { id: true, code: true, user: { select: { name: true } } } });
+    return { trackingId: parcel.trackingId, step: kind, rider: { id: rider.id, code: rider.code, name: rider.user.name } };
+  }
+
+  /** One step for the parcel's assigned rider (assignedRider); the answer names the rider. */
+  async asAssignedRider<T extends object>(actor: UserActor, trackingId: string, step: "pickup" | "delivery" | "return", work: (riderId: string) => Promise<T>) {
+    const { rider } = await this.assignedRider(actor, trackingId, step);
+    return { ...(await work(rider.id)), rider };
+  }
+
+  /** The scanned parcel as the rider's task list shows it (Deliver's form), with the rider it is assigned to. */
+  async assignedParcel(actor: UserActor, trackingId: string, step?: "pickup" | "delivery" | "return") {
+    const assigned = await this.assignedRider(actor, trackingId, step);
+    const parcel = await this.prisma.parcel.findUniqueOrThrow({ where: { trackingId: assigned.trackingId }, include: parcelInclude });
+    return {
+      ...assigned,
+      parcel: { ...parcelView(parcel, { internal: false }), deliveryCodeSent: Boolean(parcel.deliveryOtpEncrypted), devDeliveryCode: this.workflow.devDeliveryCode(parcel) },
+    };
+  }
+
   private riderId(actor: UserActor) {
     if (!actor.riderId) throw forbidden("Only riders can do this");
     return actor.riderId;

@@ -94,4 +94,41 @@ describe("Rider Operation (staff do a rider's steps)", () => {
     expect(back.body).toMatchObject({ outcome: "RETURNED", runCompleted: true });
     expect(await status(s, b)).toBe("RETURNED");
   });
+  it("without choosing a rider: each scan goes to the rider the parcel is assigned to, none refused", async () => {
+    const s = await setup();
+    const a = await book(s);
+    const as = (id: string, path: string, body?: Record<string, unknown>) => ctx.api(body ? "POST" : "GET", `/hub-desk/rider-op/parcels/${id}${path}`, { token: s.ops.token, ...(body ? { body } : {}) });
+
+    // A parcel with no pickup rider: refused, nothing changes.
+    const res = await ctx.api("POST", "/ops/parcels", { token: s.ops.token, body: { merchantId: s.shop.id, ...parcelBody(), sender: undefined, pickup: undefined } });
+    const loose = res.body.trackingId as string;
+    const none = await as(loose, "/pickup", { outcome: "COLLECTED" });
+    expect(none.status).toBe(422);
+    expect(none.body.error.code).toBe("NO_RIDER_ASSIGNED");
+
+    // Pickup: done for the parcel's pickup rider (the answer names them).
+    const picked = await as(a, "/pickup", { outcome: "COLLECTED" });
+    expect(picked.status, JSON.stringify(picked.body)).toBe(200);
+    expect(picked.body.rider).toMatchObject({ id: s.rider.rider.id, code: "R-3001" });
+    expect(await status(s, a)).toBe("PICKED_UP");
+
+    // At the hub, no delivery rider yet: Start deliveries refused; assigned to the other rider: done for them.
+    expect((await ctx.api("POST", "/ops/hub-receive", { token: s.ops.token, body: { code: a, hubId: s.h.id } })).body.ok).toBe(true);
+    expect((await as(a, "/start-delivery", {})).body.error.code).toBe("NO_RIDER_ASSIGNED");
+    expect((await ctx.api("POST", `/parcels/${a}/assign-delivery`, { token: s.ops.token, body: { riderId: s.other.rider.id } })).body.status).toBe("ASSIGNED");
+    const look = await as(a, "?step=delivery");
+    expect(look.status, JSON.stringify(look.body)).toBe(200);
+    expect(look.body).toMatchObject({ step: "delivery", rider: { code: "R-3002" }, parcel: { trackingId: a } });
+    const started = await as(a, "/start-delivery", {});
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+    expect(started.body.rider.code).toBe("R-3002");
+    const cod = Number((await ctx.api("GET", `/parcels/${a}`, { token: s.ops.token })).body.codAmount);
+    const done = await as(a, "/delivery", { outcome: "DELIVERED", receivedBy: "Nabila", proof: { method: "SIGNATURE", image: PNG }, codCollected: cod });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    // The cash is the assigned rider's.
+    expect(await ctx.prisma.codCollection.findFirstOrThrow({ where: { parcel: { trackingId: a } } })).toMatchObject({ riderId: s.other.rider.id });
+
+    // Not for a merchant or someone without dispatch.
+    expect((await ctx.api("GET", `/hub-desk/rider-op/parcels/${a}`, { token: s.owner.token })).status).toBe(403);
+  });
 });

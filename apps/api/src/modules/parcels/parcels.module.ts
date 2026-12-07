@@ -1,4 +1,4 @@
-import { RiderOperationController } from "./rider-operation.controller";
+import { AssignedRiderOperationController, RiderOperationController } from "./rider-operation.controller";
 import { Module } from "@nestjs/common";
 import { PricingModule } from "../pricing/pricing.module";
 import { ParcelsController } from "./parcels.controller";
@@ -25,7 +25,7 @@ import { ParcelExportService } from "./parcel-export.service";
 
 @Module({
   imports: [PricingModule],
-  controllers: [ParcelsController, GuestBookingController, PickupSlotsController, IntakeChangeController, CompleteDetailsController, CollectionsController, ParcelMessagesController, HubDeskController, ParcelCorrectionsController, RiderOperationController],
+  controllers: [ParcelsController, GuestBookingController, PickupSlotsController, IntakeChangeController, CompleteDetailsController, CollectionsController, ParcelMessagesController, HubDeskController, ParcelCorrectionsController, RiderOperationController, AssignedRiderOperationController],
   providers: [ParcelsService, ParcelWorkflowService, RiderTasksService, PickupSlotsService, GuestBookingService, IntakeChangeService, CompleteDetailsService, CollectionsService, ParcelMessagesService, HubDeskService, ParcelCorrectionsService, ParcelExportService],
   exports: [ParcelsService, ParcelWorkflowService, RiderTasksService, HubDeskService, PickupSlotsService, IntakeChangeService, CompleteDetailsService, CollectionsService],
 })

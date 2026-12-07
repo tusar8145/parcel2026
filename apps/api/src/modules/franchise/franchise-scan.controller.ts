@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from "@nestjs/common";
+import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { deliveryOutcomeSchema, pickupOutcomeSchema } from "@delivery-fast/shared";
 import { CurrentActor, CurrentUser, ReqMeta, RequirePermissions, type RequestMeta } from "../../common/auth/decorators";
@@ -60,7 +60,49 @@ export class FranchiseScanController {
     return this.panel.collect(actor, trackingId, body, meta);
   }
 
-  // ── Rider operation: one of the franchise's riders, the rider app's steps ──
+  // ── Rider operation without choosing a rider: each scanned parcel for the rider it is assigned to (one of the
+  //    franchise's own riders; none: refused). The Operations app 1.14.0 and later. ──
+
+  @Get("rider-op/parcels/:trackingId")
+  assigned(@CurrentUser() actor: UserActor, @Param("trackingId") trackingId: string, @Query("step") step?: string) {
+    const s = step === "pickup" || step === "delivery" || step === "return" ? step : undefined;
+    return this.panel.riderOperation(actor, t => t.assignedParcel(actor, trackingId, s));
+  }
+
+  @Post("rider-op/parcels/:trackingId/pickup")
+  @HttpCode(200)
+  @ApiZodBody(pickupOutcomeSchema)
+  assignedPickup(@CurrentUser() actor: UserActor, @Param("trackingId") trackingId: string, @ZBody(pickupOutcomeSchema) body: z.infer<typeof pickupOutcomeSchema>, @ReqMeta() meta: RequestMeta) {
+    return this.panel.riderOperation(actor, t => t.asAssignedRider(actor, trackingId, "pickup", r => t.pickup(actor, trackingId, body, meta, r)));
+  }
+
+  @Post("rider-op/parcels/:trackingId/start-delivery")
+  @HttpCode(200)
+  assignedStart(@CurrentUser() actor: UserActor, @Param("trackingId") trackingId: string, @ReqMeta() meta: RequestMeta) {
+    return this.panel.riderOperation(actor, t => t.asAssignedRider(actor, trackingId, "delivery", r => t.startDelivery(actor, trackingId, meta, r)));
+  }
+
+  @Post("rider-op/parcels/:trackingId/resend-code")
+  @HttpCode(200)
+  assignedResend(@CurrentUser() actor: UserActor, @Param("trackingId") trackingId: string) {
+    return this.panel.riderOperation(actor, t => t.asAssignedRider(actor, trackingId, "delivery", r => t.resendDeliveryCode(actor, trackingId, r)));
+  }
+
+  @Post("rider-op/parcels/:trackingId/delivery")
+  @HttpCode(200)
+  @ApiZodBody(deliveryOutcomeSchema)
+  assignedDeliver(@CurrentUser() actor: UserActor, @Param("trackingId") trackingId: string, @ZBody(deliveryOutcomeSchema) body: z.infer<typeof deliveryOutcomeSchema>, @ReqMeta() meta: RequestMeta) {
+    return this.panel.riderOperation(actor, t => t.asAssignedRider(actor, trackingId, "delivery", r => t.deliver(actor, trackingId, body, meta, r)));
+  }
+
+  @Post("rider-op/parcels/:trackingId/return")
+  @HttpCode(200)
+  @ApiZodBody(riderReturnSchema)
+  assignedReturn(@CurrentUser() actor: UserActor, @Param("trackingId") trackingId: string, @ZBody(riderReturnSchema) body: z.infer<typeof riderReturnSchema>, @ReqMeta() meta: RequestMeta) {
+    return this.panel.riderOperation(actor, t => t.asAssignedRider(actor, trackingId, "return", r => t.returnToMerchant(actor, trackingId, body, meta, r)));
+  }
+
+  // ── Rider operation with a chosen rider (the Operations app before 1.14.0) ──
 
   @Get("rider-op/:riderId/tasks")
   tasks(@CurrentUser() actor: UserActor, @Param("riderId", ParseUUIDPipe) riderId: string) {

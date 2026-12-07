@@ -4,45 +4,41 @@ import 'package:df_core/df_core.dart';
 import 'package:flutter/material.dart';
 
 import 'home.dart';
-import 'ops.dart';
 import 'scan.dart' show failureReasons, loadReasons;
 import 'signature_pad.dart';
 
-/// Rider Operation: choose a rider, then do the rider app's steps for them (pickup from merchant, receive from hub,
-/// start deliveries, deliver, could not deliver, returned to merchant) with the rider app's own rules
-/// (/hub-desk/riders/:riderId/…). The staff member is recorded as the one who entered each step.
+/// Rider Operation: the rider app's steps (pickup from merchant, receive from hub, start deliveries, deliver, could not
+/// deliver, returned to merchant), each done for the rider the scanned parcel is assigned to: no rider is chosen. The
+/// server (/hub-desk/rider-op/parcels/:id/…, a franchise's /franchise/rider-op/parcels/:id/…) finds the parcel's pickup
+/// rider, delivery rider or return run's rider and refuses a parcel without one; then the rider app's own rules, the
+/// rider's pay and cash. The staff member is recorded as the one who entered each step.
 Future<void> openRiderOperation(BuildContext context) async {
-  final id = await pickRider(context, title: 'Which rider?');
-  if (id == null || !context.mounted) return;
-  List<Map<String, dynamic>> riders = const [];
-  try {
-    riders = ((await Api.get('/riders', {'active': 'true'})) as List).cast<Map<String, dynamic>>();
-  } catch (_) {}
-  final match = riders.where((r) => '${r['id']}' == id).toList();
-  final label = match.isEmpty ? 'the rider' : '${match.first['label'] ?? match.first['code']}';
-  if (!context.mounted) return;
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RiderOperationPage(riderId: id, riderLabel: label)));
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiderOperationPage()));
   opsChanged.value++;
 }
 
+/// "R-2103 · Name" from an answer's rider ({ id, code, name }).
+String riderOf(dynamic answer) {
+  final r = answer is Map ? answer['rider'] : null;
+  return r is Map ? '${r['code']} · ${r['name']}' : 'the rider';
+}
+
+/// Statuses a delivery can be completed from (the rider app's list).
+const _deliverable = {'ASSIGNED', 'OUT_FOR_DELIVERY', 'RETRY_SCHEDULED', 'EXCEPTION'};
+
 class RiderOperationPage extends StatelessWidget {
-  const RiderOperationPage({super.key, required this.riderId, required this.riderLabel, this.base});
-  final String riderId;
-  final String riderLabel;
+  const RiderOperationPage({super.key, this.base = '/hub-desk/rider-op'});
 
-  /// Where the rider's steps go: the hub desk (operations staff), or /franchise/rider-op/{id} (a franchise's own rider).
-  final String? base;
+  /// The hub desk (operations staff), or /franchise/rider-op (a franchise's own riders).
+  final String base;
 
-  String get _base => base ?? '/hub-desk/riders/${Uri.encodeComponent(riderId)}';
+  String _at(String code) => '$base/parcels/${Uri.encodeComponent(code)}';
 
-  Future<Map<String, dynamic>> _tasks() async => ((await Api.get('$_base/tasks')) as Map).cast<String, dynamic>();
-  Future<List<Map<String, dynamic>>> _runs() async => ((((await Api.get('$_base/return-runs')) as Map)['items'] as List?) ?? []).cast<Map<String, dynamic>>();
-
-  /// One step for a parcel: the API's own message when it is refused.
-  Future<ScanFeedback> _post(String path, Map<String, dynamic> body, String done) async {
+  /// One step for a parcel: the rider it was done for, or the API's own message when it is refused.
+  Future<ScanFeedback> _post(String code, String path, Map<String, dynamic> body, String Function(String rider) done) async {
     try {
-      await Api.post(path, body);
-      return ScanFeedback(true, done);
+      final r = await Api.post('${_at(code)}$path', body);
+      return ScanFeedback(true, done(riderOf(r)));
     } on ApiError catch (e) {
       return ScanFeedback(false, e.message);
     } catch (e) {
@@ -50,8 +46,8 @@ class RiderOperationPage extends StatelessWidget {
     }
   }
 
-  Future<void> _session(BuildContext context, {required String title, required String hint, required Future<ScanFeedback> Function(String code) action, ValueNotifier<String>? status, void Function(int n)? onDone}) async {
-    final s = status ?? ValueNotifier('');
+  Future<void> _session(BuildContext context, {required String title, required String hint, required String doneWord, required Future<ScanFeedback> Function(String code) action}) async {
+    final s = ValueNotifier('');
     var n = 0;
     await scanBarcode(
       context,
@@ -61,114 +57,74 @@ class RiderOperationPage extends StatelessWidget {
       status: s,
       onCode: (code, _) async {
         final r = await action(normalizeScan(code));
-        if (r.ok) {
-          n++;
-          if (onDone != null) {
-            onDone(n);
-          } else {
-            s.value = '$n done for $riderLabel';
-          }
-        }
+        if (r.ok) s.value = '${++n} $doneWord';
         return r;
       },
     );
     opsChanged.value++;
   }
 
-  Future<T?> _load<T>(BuildContext context, Future<T> Function() load) async {
-    try {
-      return await load();
-    } catch (e) {
-      if (context.mounted) snack(context, errorText(e));
-      return null;
-    }
-  }
+  Future<void> _pickup(BuildContext context) => _session(
+    context,
+    title: 'Pickup from merchant',
+    hint: 'Scan each parcel the merchant hands over. It is collected by its pickup rider.',
+    doneWord: 'collected',
+    action: (code) => _post(code, '/pickup', {'outcome': 'COLLECTED'}, (rider) => '$code collected · $rider'),
+  );
 
-  /// Pickup from merchant: choose the pickup (merchant), then scan each parcel it hands over.
-  Future<void> _pickup(BuildContext context) async {
-    final tasks = await _load(context, _tasks);
-    if (tasks == null || !context.mounted) return;
-    final pickups = ((tasks['pickups'] as List?) ?? []).cast<Map<String, dynamic>>();
-    if (pickups.isEmpty) return snack(context, 'No pickups are assigned to $riderLabel.');
-    final stops = <String, Map<String, dynamic>>{};
-    final counts = <String, int>{};
-    for (final p in pickups) {
-      final stop = (p['pickupStop'] as Map?)?.cast<String, dynamic>() ?? {};
-      final key = '${stop['key']}';
-      stops[key] = stop;
-      counts[key] = (counts[key] ?? 0) + 1;
-    }
-    final key = stops.length == 1 ? stops.keys.first : await pickFromList(context, title: 'Which pickup?', items: stops.keys.toList(), labelOf: (k) => '${stops[k]!['name']} · ${counts[k]} parcel(s)');
-    if (key == null || !context.mounted) return;
-    final expected = counts[key] ?? 0;
-    final status = ValueNotifier('0 of $expected collected');
-    await _session(
-      context,
-      title: 'Pickup: ${stops[key]!['name']}',
-      hint: 'Scan each parcel the merchant hands over ($expected expected).',
-      status: status,
-      onDone: (n) => status.value = '$n of $expected collected',
-      action: (code) => _post('$_base/parcels/${Uri.encodeComponent(code)}/pickup', {'outcome': 'COLLECTED', 'expectedStop': key}, '$code collected by $riderLabel'),
-    );
-  }
-
-  /// Receive from hub (optional): each parcel the hub gives the rider is checked against their deliveries and returns.
-  Future<void> _receive(BuildContext context) async {
-    final data = await _load(context, () async => (await _tasks(), await _runs()));
-    if (data == null || !context.mounted) return;
-    final (tasks, runs) = data;
-    final deliveries = {for (final p in ((tasks['deliveries'] as List?) ?? []).cast<Map>()) '${p['trackingId']}': p};
-    final returns = <String, Map>{};
-    for (final r in runs) {
-      for (final p in ((r['parcels'] as List?) ?? []).cast<Map>()) {
-        returns['${p['trackingId']}'] = r;
+  /// Receive from hub (optional): whose delivery or return each parcel is. Nothing changes.
+  Future<void> _receive(BuildContext context) => _session(
+    context,
+    title: 'Receive from hub',
+    hint: 'Scan each parcel the hub gives a rider: whose delivery or return it is.',
+    doneWord: 'checked',
+    action: (code) async {
+      try {
+        final a = ((await Api.get(_at(code))) as Map).cast<String, dynamic>();
+        final rider = riderOf(a);
+        if (a['step'] == 'pickup') return ScanFeedback(false, '$code is still a pickup of $rider, not at the hub yet.');
+        if (a['step'] == 'return') return ScanFeedback(true, '$code is on $rider\'s return run');
+        final p = (a['parcel'] as Map?) ?? {};
+        return ScanFeedback(true, '$code is $rider\'s delivery: ${(p['recipient'] as Map?)?['name'] ?? ''}'.trim());
+      } on ApiError catch (e) {
+        return ScanFeedback(false, e.message);
+      } catch (e) {
+        return ScanFeedback(false, errorText(e));
       }
-    }
-    final status = ValueNotifier('');
-    await _session(
-      context,
-      title: 'Receive from hub',
-      hint: 'Scan each parcel the hub gives $riderLabel: for deliveries or returns.',
-      status: status,
-      onDone: (n) => status.value = '$n checked',
-      action: (code) async {
-        final d = deliveries[code];
-        if (d != null) return ScanFeedback(true, '$code is $riderLabel\'s: ${d['recipientName'] ?? (d['recipient'] as Map?)?['name'] ?? ''}'.trim());
-        final r = returns[code];
-        if (r != null) return ScanFeedback(true, '$code is $riderLabel\'s: return to ${(r['merchant'] as Map?)?['name'] ?? 'the merchant'} (${r['number']})');
-        return ScanFeedback(false, '$code is not assigned to $riderLabel. Give it with Delivery rider assign or Return rider assign.');
-      },
-    );
-  }
+    },
+  );
 
-  Future<void> _start(BuildContext context) async {
-    final status = ValueNotifier('');
-    await _session(
-      context,
-      title: 'Start deliveries',
-      hint: 'Scan each parcel $riderLabel loads. The recipient gets the delivery code by SMS.',
-      status: status,
-      onDone: (n) => status.value = '$n out for delivery',
-      action: (code) => _post('$_base/parcels/${Uri.encodeComponent(code)}/start-delivery', {}, '$code out for delivery · code sent to the recipient'),
-    );
-  }
+  Future<void> _start(BuildContext context) => _session(
+    context,
+    title: 'Start deliveries',
+    hint: 'Scan each parcel as it is loaded. It goes out with its delivery rider; the recipient gets the delivery code by SMS.',
+    doneWord: 'out for delivery',
+    action: (code) => _post(code, '/start-delivery', {}, (rider) => '$code out for delivery with $rider'),
+  );
 
-  /// Deliver: each scan opens that parcel's delivery screen (cash and proof); then the camera comes back.
+  /// Deliver: each scan opens that parcel's delivery screen (cash and proof) for its delivery rider; then the camera comes back.
   Future<void> _deliver(BuildContext context) async {
     while (true) {
       if (!context.mounted) return;
-      final code = await scanBarcode(context, title: 'Deliver', hint: 'Scan the parcel $riderLabel hands over.');
+      final code = await scanBarcode(context, title: 'Deliver', hint: 'Scan the parcel at the door.');
       if (code == null || !context.mounted) return;
       final id = normalizeScan(code);
-      final tasks = await _load(context, _tasks);
-      if (tasks == null || !context.mounted) return;
-      final match = ((tasks['deliveries'] as List?) ?? []).cast<Map<String, dynamic>>().where((p) => '${p['trackingId']}' == id).toList();
-      if (match.isEmpty) {
+      Map<String, dynamic> a;
+      try {
+        a = ((await Api.get(_at(id), {'step': 'delivery'})) as Map).cast<String, dynamic>();
+      } catch (e) {
         Beep.error();
-        snack(context, '$id is not one of $riderLabel\'s deliveries.');
+        if (context.mounted) snack(context, e is ApiError ? e.message : errorText(e));
         continue;
       }
-      final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => OpsDeliverPage(parcel: match.first, base: _base, riderLabel: riderLabel)));
+      if (!context.mounted) return;
+      final parcel = ((a['parcel'] as Map?) ?? {}).cast<String, dynamic>();
+      if (!_deliverable.contains('${parcel['status']}')) {
+        Beep.error();
+        snack(context, '$id is ${parcel['statusLabel'] ?? parcel['status']}: nothing to deliver.');
+        continue;
+      }
+      final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => OpsDeliverPage(parcel: parcel, base: base, riderLabel: riderOf(a))));
       opsChanged.value++;
       if (done != true) return;
     }
@@ -178,38 +134,17 @@ class RiderOperationPage extends StatelessWidget {
     final choice = await showModalBottomSheet<(String, String, String)>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const _FailSheet());
     if (choice == null || !context.mounted) return;
     final (reason, next, note) = choice;
-    final status = ValueNotifier('');
+    final what = next == 'RETRY' ? 'try again' : 'return to sender';
     await _session(
       context,
       title: 'Could not deliver',
-      hint: 'Scan each parcel: $reason (${next == 'RETRY' ? 'try again' : 'return to sender'}).',
-      status: status,
-      onDone: (n) => status.value = '$n saved',
-      action: (code) => _post(
-        '$_base/parcels/${Uri.encodeComponent(code)}/delivery',
-        {'outcome': 'FAILED', 'reason': reason, 'nextAction': next, if (note.isNotEmpty) 'note': note},
-        '$code saved: $reason (${next == 'RETRY' ? 'try again' : 'return to sender'})',
-      ),
+      hint: 'Scan each parcel: $reason ($what).',
+      doneWord: 'saved',
+      action: (code) => _post(code, '/delivery', {'outcome': 'FAILED', 'reason': reason, 'nextAction': next, if (note.isNotEmpty) 'note': note}, (rider) => '$code saved: $reason ($what) · $rider'),
     );
   }
 
   Future<void> _returned(BuildContext context) async {
-    final runs = await _load(context, _runs);
-    if (runs == null || !context.mounted) return;
-    if (runs.isEmpty) return snack(context, 'No return runs are assigned to $riderLabel.');
-    final id = runs.length == 1
-        ? '${runs.first['id']}'
-        : await pickFromList(
-            context,
-            title: 'Which return run?',
-            items: runs.map((r) => '${r['id']}').toList(),
-            labelOf: (id) {
-              final r = runs.firstWhere((r) => '${r['id']}' == id);
-              return '${r['number']} · ${(r['merchant'] as Map?)?['name'] ?? ''} · ${((r['parcels'] as List?) ?? []).length} parcel(s)';
-            },
-          );
-    if (id == null || !context.mounted) return;
-    final run = runs.firstWhere((r) => '${r['id']}' == id);
     final name = TextEditingController();
     final go = await showDialog<bool>(
       context: context,
@@ -223,19 +158,22 @@ class RiderOperationPage extends StatelessWidget {
       ),
     );
     if (go != true || !context.mounted) return;
-    final total = ((run['parcels'] as List?) ?? []).length;
-    final status = ValueNotifier('0 of $total returned');
     await _session(
       context,
-      title: 'Return ${run['number']}',
-      hint: 'Scan each parcel ${(run['merchant'] as Map?)?['name'] ?? 'the merchant'} takes back.',
-      status: status,
-      onDone: (n) => status.value = '$n of $total returned${n >= total ? ' · run complete' : ''}',
-      action: (code) => _post(
-        '$_base/parcels/${Uri.encodeComponent(code)}/return',
-        {'runId': id, if (name.text.trim().isNotEmpty) 'receivedBy': name.text.trim()},
-        '$code returned',
-      ),
+      title: 'Returned to merchant',
+      hint: 'Scan each parcel the merchant takes back. It counts for the rider of its return run.',
+      doneWord: 'returned',
+      action: (code) async {
+        try {
+          final r = (await Api.post('${_at(code)}/return', {if (name.text.trim().isNotEmpty) 'receivedBy': name.text.trim()})) as Map?;
+          final merchant = r?['merchant'];
+          return ScanFeedback(true, '$code returned${merchant != null ? ' to $merchant' : ''} · ${riderOf(r)}${r?['runCompleted'] == true ? ' · ${r?['run'] ?? 'the run'} complete' : ''}');
+        } on ApiError catch (e) {
+          return ScanFeedback(false, e.message);
+        } catch (e) {
+          return ScanFeedback(false, errorText(e));
+        }
+      },
     );
   }
 
@@ -258,19 +196,19 @@ class RiderOperationPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Rider operation · $riderLabel', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+      appBar: AppBar(title: const Text('Rider operation', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
         children: [
-          Text('Do $riderLabel\'s steps for them, as in the rider app. You are recorded as the one who entered them.', style: const TextStyle(color: muted)),
+          const Text('Scan a parcel: the step is done for the rider it is assigned to, as in the rider app. A parcel with no rider assigned is refused. You are recorded as the one who entered it.', style: TextStyle(color: muted)),
           _group('First mile'),
-          _task(context, Icons.storefront_outlined, warn, 'Pickup from merchant', 'Choose the pickup, then scan each parcel the merchant hands over.', _pickup),
+          _task(context, Icons.storefront_outlined, warn, 'Pickup from merchant', 'Scan each parcel the merchant hands over.', _pickup),
           _group('Last mile'),
-          _task(context, Icons.fact_check_outlined, good, 'Receive from hub (optional)', 'Check the parcels the hub gives the rider: for deliveries or returns.', _receive),
+          _task(context, Icons.fact_check_outlined, good, 'Receive from hub (optional)', 'See whose delivery or return each parcel is.', _receive),
           _task(context, Icons.local_shipping_outlined, brand, 'Start deliveries', 'Scan each parcel as it is loaded. The recipient gets the delivery code.', _start),
           _task(context, Icons.check_circle_outline, good, 'Deliver', 'Scan the parcel, then the cash and the proof.', _deliver),
           _task(context, Icons.report_gmailerrorred_outlined, bad, 'Could not deliver', 'Choose the reason and what happens next, then scan.', _failed),
-          _task(context, Icons.undo, brand, 'Returned to merchant', 'Choose the return run, then scan each parcel the merchant takes back.', _returned),
+          _task(context, Icons.undo, brand, 'Returned to merchant', 'Scan each parcel the merchant takes back.', _returned),
         ],
       ),
     );

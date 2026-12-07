@@ -7,6 +7,10 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.71.0 — 2026-12-07
+- Scan desk › Rider operation: no rider to choose. Scan a parcel and the step is done for the rider it is assigned to (pickup rider for Pickup from merchant; delivery rider for Start deliveries, Deliver and Could not deliver; the return run's rider for Returned to merchant). A parcel with no rider assigned is refused. The rider's pay and cash are counted as before, and each line in the log shows the rider.
+- Operations app 1.14.0: Rider operation the same way, for operations staff and franchise hubs: no rider to choose, each scan is done for the rider the parcel is assigned to, and a parcel without one is refused.
+
 ## 1.70.0 — 2026-12-07
 - Operations app 1.13.0: Return rider assign starts with a short setup: "Return complete too" (off by default), the rider and the reason. Turned on, each scanned parcel is returned to its merchant at once and the rider is optional (no hub needed either). Franchise users have it too.
 

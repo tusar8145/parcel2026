@@ -100,6 +100,26 @@ describe("franchise app Scan", () => {
     expect(report.body.totals.collected).toBe(1500);
   });
 
+  it("Rider operation without choosing a rider: each scan for its assigned rider, none refused", async () => {
+    const s = await setup();
+    const a = await atFranchisePickup(s);
+    const as = (path: string, body?: Record<string, unknown>) => f(s, body ? "POST" : "GET", `/rider-op/parcels/${path}`, body);
+    const picked = await as(`${a}/pickup`, { outcome: "COLLECTED" });
+    expect(picked.status, JSON.stringify(picked.body)).toBe(200);
+    expect(picked.body.rider.id).toBe(s.riderId);
+    expect((await f(s, "POST", "/receive", { code: a })).body.ok).toBe(true);
+    // At the hub, no delivery rider: refused.
+    const none = await as(`${a}/start-delivery`, {});
+    expect(none.status).toBe(422);
+    expect(none.body.error.code).toBe("NO_RIDER_ASSIGNED");
+    expect((await f(s, "POST", "/assign-scan", { code: a, riderId: s.riderId })).body.ok).toBe(true);
+    expect((await as(`${a}?step=delivery`)).body).toMatchObject({ step: "delivery", rider: { id: s.riderId }, parcel: { trackingId: a } });
+    expect((await as(`${a}/start-delivery`, {})).status).toBe(200);
+    const done = await as(`${a}/delivery`, { outcome: "DELIVERED", receivedBy: "Nabila", proof: { method: "SIGNATURE", image: PNG }, codCollected: 1500 });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect((await ctx.prisma.riderEarning.findMany({ where: { riderId: s.riderId }, orderBy: { earnedAt: "asc" } })).map(e => e.type)).toEqual(["PICKUP", "DELIVERY"]);
+  });
+
   it("Hub transfer, Hub return, Return rider assign and Returned to merchant at the franchise hub", async () => {
     const s = await setup();
     const t = await atFranchisePickup(s);

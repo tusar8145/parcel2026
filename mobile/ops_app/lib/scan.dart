@@ -60,7 +60,7 @@ class ScanPage extends StatelessWidget {
       status: done,
       onCode: (code, source) async {
         final r = await action(code, source == 'KEYBOARD' ? 'KEYBOARD' : 'CAMERA');
-        if (r.ok) done.value = '${++n} done at ${Ops.hubName}';
+        if (r.ok) done.value = Ops.hubId != null ? '${++n} done at ${Ops.hubName}' : '${++n} done';
         return r;
       },
     );
@@ -110,19 +110,34 @@ class ScanPage extends StatelessWidget {
     );
   }
 
+  /// Return rider assign: set up once (Return complete too, off by default; the rider; the reason), then scan.
+  /// With Return complete on, the rider and the hub are optional (the parcel's own hub is used).
   Future<void> _returnAssign(BuildContext context) async {
-    if (!await _needHub(context) || !context.mounted) return;
     await loadReasons();
     if (!context.mounted) return;
-    final rider = await pickRider(context, title: 'Who takes the returns?');
-    if (rider == null || !context.mounted) return;
-    final reason = await pickFromList(context, title: 'Reason (for parcels without one)', items: returnReasons, selected: returnReasons.first);
-    if (reason == null || !context.mounted) return;
+    final c = await returnAssignSetup(
+      context,
+      pickRider: (ctx) => pickRiderLabelled(ctx, title: 'Who takes the returns?'),
+      reasons: returnReasons,
+      hubNote: Ops.hubId != null ? 'At ${Ops.hubName}' : 'No hub chosen: riders of every hub are listed.',
+    );
+    if (c == null || !context.mounted) return;
+    if (!c.complete && !await _needHub(context)) return;
+    if (!context.mounted) return;
     await _session(
       context,
-      title: 'Return rider assign',
-      hint: 'Scan each parcel going back. It joins the rider\'s return run for its merchant.',
-      action: (code, source) => deskScan('/hub-desk/return-assign', {'code': code, 'riderId': rider, 'hubId': Ops.hubId, 'reason': reason, 'source': source}),
+      title: c.complete ? 'Return complete' : 'Return rider assign',
+      hint: c.complete
+          ? 'Scan each parcel going back: it is returned to its merchant now${c.riderLabel != null ? ' (rider ${c.riderLabel})' : ''}.'
+          : 'Scan each parcel going back. It joins ${c.riderLabel ?? 'the rider'}\'s return run for its merchant.',
+      action: (code, source) => deskScan('/hub-desk/return-assign', {
+        'code': code,
+        if (c.riderId != null) 'riderId': c.riderId,
+        if (Ops.hubId != null) 'hubId': Ops.hubId,
+        'reason': c.reason,
+        if (c.complete) 'complete': true,
+        'source': source,
+      }),
     );
   }
 

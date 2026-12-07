@@ -135,6 +135,27 @@ describe("franchise app Scan", () => {
     expect((await ctx.prisma.franchiseCommission.findMany({ where: { type: "RETURN" } })).length).toBe(1);
   });
 
+  it("Return rider assign with Return complete: returned at once, with or without the franchise rider", async () => {
+    const s = await setup();
+    const noRider = await atFranchisePickup(s);
+    const withRider = await atFranchisePickup(s);
+    for (const id of [noRider, withRider]) {
+      expect((await op(s, `/parcels/${id}/pickup`, { outcome: "COLLECTED" })).status).toBe(200);
+      expect((await f(s, "POST", "/receive", { code: id })).body.ok).toBe(true);
+    }
+    expect((await f(s, "POST", "/return-assign", { code: noRider, reason: "Merchant cancelled the order" })).status).toBe(422);
+    const a = await f(s, "POST", "/return-assign", { code: noRider, reason: "Merchant cancelled the order", complete: true });
+    expect(a.body, JSON.stringify(a.body)).toMatchObject({ ok: true, outcome: "RETURNED" });
+    expect(await status(noRider)).toBe("RETURNED");
+    expect((await ctx.prisma.franchiseCommission.findMany({ where: { type: "RETURN" } })).length).toBe(0);
+    // Another hub's rider is still refused; the franchise's own rider earns the return as on a run.
+    expect((await f(s, "POST", "/return-assign", { code: withRider, riderId: s.companyRider.rider.id, complete: true })).status).toBe(404);
+    const b = await f(s, "POST", "/return-assign", { code: withRider, riderId: s.riderId, reason: "Merchant cancelled the order", complete: true });
+    expect(b.body, JSON.stringify(b.body)).toMatchObject({ ok: true, outcome: "RETURNED" });
+    expect(await status(withRider)).toBe("RETURNED");
+    expect((await ctx.prisma.franchiseCommission.findMany({ where: { type: "RETURN" } })).length).toBe(1);
+  });
+
   it("Hub collection at the franchise hub: the code, who collects, the COD into its counter cash", async () => {
     const s = await setup();
     const id = await atFranchisePickup(s);

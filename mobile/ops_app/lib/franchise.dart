@@ -4,6 +4,7 @@ import 'package:df_core/df_core.dart';
 import 'package:flutter/material.dart';
 
 import 'rider_op.dart';
+import 'returns.dart';
 import 'rider_report.dart';
 import 'riders.dart';
 import 'scan.dart';
@@ -26,7 +27,10 @@ class Franchise {
 }
 
 /// The franchise's riders to choose from (active ones).
-Future<String?> pickFranchiseRider(BuildContext context, {String title = 'Choose the rider'}) async {
+Future<String?> pickFranchiseRider(BuildContext context, {String title = 'Choose the rider'}) async => (await pickFranchiseRiderLabelled(context, title: title))?.$1;
+
+/// [pickFranchiseRider] with the chosen rider's label: (id, label).
+Future<(String, String)?> pickFranchiseRiderLabelled(BuildContext context, {String title = 'Choose the rider'}) async {
   List<Map<String, dynamic>> riders;
   try {
     riders = ((await Api.get('/franchise/riders')) as List).cast<Map<String, dynamic>>().where((r) => r['active'] == true).toList();
@@ -39,7 +43,7 @@ Future<String?> pickFranchiseRider(BuildContext context, {String title = 'Choose
     snack(context, 'No active riders yet. Add one in Riders.');
     return null;
   }
-  return pickFromList(
+  final id = await pickFromList(
     context,
     title: title,
     items: riders.map((r) => '${r['id']}').toList(),
@@ -48,6 +52,9 @@ Future<String?> pickFranchiseRider(BuildContext context, {String title = 'Choose
       return '${r['code']} · ${r['name']} · ${count(r['outForDelivery'])} out';
     },
   );
+  if (id == null) return null;
+  final r = riders.firstWhere((r) => r['id'] == id);
+  return (id, '${r['code']} · ${r['name']}');
 }
 
 class FranchiseShell extends StatefulWidget {
@@ -393,15 +400,15 @@ class _ScanTab extends StatelessWidget {
   Future<void> _returnAssign(BuildContext context) async {
     await loadReasons();
     if (!context.mounted) return;
-    final rider = await pickFranchiseRider(context, title: 'Who takes the returns?');
-    if (rider == null || !context.mounted) return;
-    final reason = await pickFromList(context, title: 'Reason (for parcels without one)', items: returnReasons, selected: returnReasons.first);
-    if (reason == null || !context.mounted) return;
+    final c = await returnAssignSetup(context, pickRider: (ctx) => pickFranchiseRiderLabelled(ctx, title: 'Who takes the returns?'), reasons: returnReasons);
+    if (c == null || !context.mounted) return;
     await _session(
       context,
-      title: 'Return rider assign',
-      hint: 'Scan each parcel going back. It joins the rider\'s return run for its merchant.',
-      action: (code, source) => deskScan('/franchise/return-assign', {'code': code, 'riderId': rider, 'reason': reason, 'source': source}),
+      title: c.complete ? 'Return complete' : 'Return rider assign',
+      hint: c.complete
+          ? 'Scan each parcel going back: it is returned to its merchant now${c.riderLabel != null ? ' (rider ${c.riderLabel})' : ''}.'
+          : 'Scan each parcel going back. It joins ${c.riderLabel ?? 'the rider'}\'s return run for its merchant.',
+      action: (code, source) => deskScan('/franchise/return-assign', {'code': code, if (c.riderId != null) 'riderId': c.riderId, 'reason': c.reason, if (c.complete) 'complete': true, 'source': source}),
     );
   }
 

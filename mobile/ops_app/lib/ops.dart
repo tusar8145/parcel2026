@@ -104,7 +104,11 @@ Future<bool> pickHub(BuildContext context) async {
 }
 
 /// Riders to choose from (the hub's active riders first, online first, then the least busy).
-Future<String?> pickRider(BuildContext context, {String title = 'Choose the rider', bool allHubs = false}) async {
+Future<String?> pickRider(BuildContext context, {String title = 'Choose the rider', bool allHubs = false}) async =>
+    (await pickRiderLabelled(context, title: title, allHubs: allHubs))?.$1;
+
+/// [pickRider] with the chosen rider's label: (id, label).
+Future<(String, String)?> pickRiderLabelled(BuildContext context, {String title = 'Choose the rider', bool allHubs = false}) async {
   List<Map<String, dynamic>> riders;
   try {
     riders = ((await Api.get('/riders', {'active': 'true', if (!allHubs && Ops.hubId != null) 'hubId': Ops.hubId})) as List).cast<Map<String, dynamic>>();
@@ -122,7 +126,7 @@ Future<String?> pickRider(BuildContext context, {String title = 'Choose the ride
     final s = (rank[a['status']] ?? 3).compareTo(rank[b['status']] ?? 3);
     return s != 0 ? s : toNum(a['openTasks']).compareTo(toNum(b['openTasks']));
   });
-  return pickFromList(
+  final id = await pickFromList(
     context,
     title: title,
     items: riders.map((r) => '${r['id']}').toList(),
@@ -131,4 +135,5 @@ Future<String?> pickRider(BuildContext context, {String title = 'Choose the ride
       return '${r['label']} · ${humanize('${r['status']}')} · ${count(r['openTasks'])} open';
     },
   );
+  return id == null ? null : (id, '${riders.firstWhere((r) => r['id'] == id)['label']}');
 }

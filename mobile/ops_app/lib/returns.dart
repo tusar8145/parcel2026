@@ -155,3 +155,107 @@ class _ReturnsHubPageState extends State<ReturnsHubPage> {
     ),
   );
 }
+
+/// What Return rider assign scans with: the rider (none when the return is completed at once), the reason for parcels
+/// without one, and whether each scan completes the return.
+class ReturnAssignChoice {
+  const ReturnAssignChoice({required this.complete, required this.riderId, required this.riderLabel, required this.reason});
+  final bool complete;
+  final String? riderId;
+  final String? riderLabel;
+  final String reason;
+}
+
+/// Return rider assign, set up once before scanning (as the Scan desk on Courier Operations):
+/// "Return complete too" (off by default: the parcel joins the rider's return run; on: it is returned to its merchant
+/// at once and the rider is optional), the rider, and the reason. [pickRider] returns (id, label) or null.
+class ReturnAssignSetupPage extends StatefulWidget {
+  const ReturnAssignSetupPage({super.key, required this.pickRider, required this.reasons, this.hubNote});
+  final Future<(String, String)?> Function(BuildContext context) pickRider;
+  final List<String> reasons;
+  /// The hub line under the title (e.g. "At Gulshan Hub"), when there is one.
+  final String? hubNote;
+
+  @override
+  State<ReturnAssignSetupPage> createState() => _ReturnAssignSetupPageState();
+}
+
+class _ReturnAssignSetupPageState extends State<ReturnAssignSetupPage> {
+  var complete = false;
+  String? riderId;
+  String? riderLabel;
+  late String reason = widget.reasons.isNotEmpty ? widget.reasons.first : 'Returned to merchant';
+
+  @override
+  Widget build(BuildContext context) {
+    final canStart = complete || riderId != null;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Return rider assign')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        children: [
+          if (widget.hubNote != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(widget.hubNote!, style: const TextStyle(color: muted))),
+          Card(
+            margin: EdgeInsets.zero,
+            child: SwitchListTile(
+              value: complete,
+              onChanged: (v) => setState(() => complete = v),
+              title: const Text('Return complete too', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(complete
+                  ? 'On: each scanned parcel is returned to its merchant at once. The rider is optional.'
+                  : 'Off: each scanned parcel joins the rider\'s return run; the rider returns it to the merchant.'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.two_wheeler_outlined),
+                  title: Text(complete ? 'Rider (optional)' : 'Rider taking the returns'),
+                  subtitle: Text(riderLabel ?? (complete ? 'No rider' : 'Choose the rider')),
+                  trailing: riderId != null && complete
+                      ? IconButton(tooltip: 'No rider', icon: const Icon(Icons.close), onPressed: () => setState(() => (riderId = null, riderLabel = null)))
+                      : const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    final r = await widget.pickRider(context);
+                    if (r != null && mounted) setState(() => (riderId = r.$1, riderLabel = r.$2));
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.notes_outlined),
+                  title: const Text('Reason (for parcels without one)'),
+                  subtitle: Text(reason),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    final r = await pickFromList(context, title: 'Reason (for parcels without one)', items: widget.reasons, selected: reason);
+                    if (r != null && mounted) setState(() => reason = r);
+                  },
+                ),
+              ],
+            ),
+          ),
+          if (complete && riderId == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text('Without a rider no rider is paid for these returns.', style: TextStyle(color: muted, fontSize: 13)),
+            ),
+        ],
+      ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: FilledButton.icon(
+          icon: const Icon(Icons.qr_code_scanner),
+          label: Text(canStart ? 'Start scanning' : 'Choose the rider'),
+          onPressed: canStart ? () => Navigator.of(context).pop(ReturnAssignChoice(complete: complete, riderId: riderId, riderLabel: riderLabel, reason: reason)) : null,
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens the Return rider assign setup; null when the user goes back.
+Future<ReturnAssignChoice?> returnAssignSetup(BuildContext context, {required Future<(String, String)?> Function(BuildContext) pickRider, required List<String> reasons, String? hubNote}) =>
+    Navigator.of(context).push<ReturnAssignChoice>(MaterialPageRoute(builder: (_) => ReturnAssignSetupPage(pickRider: pickRider, reasons: reasons, hubNote: hubNote)));

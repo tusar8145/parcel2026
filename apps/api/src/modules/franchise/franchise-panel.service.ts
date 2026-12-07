@@ -154,12 +154,17 @@ export class FranchisePanelService {
     return this.returns.deskSummary(actor, { hubId: f.hubId });
   }
 
-  /** Scan › Return rider assign: the parcel joins the franchise rider's return run for its merchant. */
-  async returnAssign(actor: Actor, input: { code: string; riderId: string; reason?: string; source: "CAMERA" | "KEYBOARD" | "MANUAL" }, meta: RequestMeta) {
+  /**
+   * Scan › Return rider assign: the parcel joins the franchise rider's return run for its merchant; with `complete`
+   * it is returned to the merchant at once (the rider is optional then).
+   */
+  async returnAssign(actor: Actor, input: { code: string; riderId?: string; reason?: string; complete?: boolean; source: "CAMERA" | "KEYBOARD" | "MANUAL" }, meta: RequestMeta) {
     const f = await this.context(actor);
-    const rider = await this.prisma.rider.findUnique({ where: { id: input.riderId }, select: { hubId: true } });
-    if (!rider || rider.hubId !== f.hubId) throw notFound("Rider");
-    return this.returns.deskAssign(actor, { code: input.code, riderId: input.riderId, hubId: f.hubId, reason: input.reason, source: input.source }, meta);
+    if (input.riderId) {
+      const rider = await this.prisma.rider.findUnique({ where: { id: input.riderId }, select: { hubId: true } });
+      if (!rider || rider.hubId !== f.hubId) throw notFound("Rider");
+    }
+    return this.returns.deskAssign(actor, { code: input.code, riderId: input.riderId, hubId: f.hubId, reason: input.reason, complete: input.complete, source: input.source }, meta);
   }
 
   /** One parcel of the franchise (Hub collection: its code, recipient and COD before handing it over). */

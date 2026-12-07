@@ -153,13 +153,18 @@ export const franchiseTransferScanSchema = z.object({ code: z.string().trim().mi
 /** App Scan › Hub return: a return held at the franchise hub leaves for the central hub. */
 export const franchiseReturnTransferSchema = z.object({ code: z.string().trim().min(3).max(64), source: z.enum(["CAMERA", "KEYBOARD", "MANUAL"]).default("MANUAL") });
 /** App Scan › Return rider assign: the parcel joins the franchise rider's return run for its merchant. */
-export const franchiseReturnAssignSchema = z.object({
-  code: z.string().trim().min(3).max(64),
-  riderId: z.uuid(),
-  /** For parcels nobody asked to return yet. */
-  reason: z.string().trim().min(3).max(300).optional(),
-  source: z.enum(["CAMERA", "KEYBOARD", "MANUAL"]).default("MANUAL"),
-});
+export const franchiseReturnAssignSchema = z
+  .object({
+    code: z.string().trim().min(3).max(64),
+    /** Required unless `complete`. */
+    riderId: z.uuid().optional(),
+    /** For parcels nobody asked to return yet. */
+    reason: z.string().trim().min(3).max(300).optional(),
+    /** Return complete too: the parcel is returned to its merchant at once (rider optional). */
+    complete: z.boolean().default(false),
+    source: z.enum(["CAMERA", "KEYBOARD", "MANUAL"]).default("MANUAL"),
+  })
+  .refine(v => v.complete || !!v.riderId, { message: "Choose the rider", path: ["riderId"] });
 
 export const franchiseHandoverSchema = z.object({ riderId: z.uuid(), collectionIds: z.array(z.uuid()).min(1).max(500), amountReceived: money });
 export const franchiseRemittanceSchema = z.object({ hubId: z.uuid(), note: optionalText(300) });

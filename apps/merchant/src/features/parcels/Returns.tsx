@@ -22,6 +22,7 @@ interface ReturnRow {
   requestedAt?: string | null;
   returnCharge?: number | null;
   stage: string;
+  merchant?: { id: string; code?: string; name?: string } | null;
 }
 
 export function openReturns(openParcel: (id: string) => void) {
@@ -56,6 +57,7 @@ function ReturnsDialog({ close, openParcel }: { close: () => void; openParcel: (
             <thead>
               <tr>
                 <th>Tracking</th>
+                {m.all ? <th>Merchant</th> : null}
                 <th>Recipient</th>
                 <th>Reason</th>
                 <th>Requested</th>
@@ -73,6 +75,12 @@ function ReturnsDialog({ close, openParcel }: { close: () => void; openParcel: (
                     </button>
                     {r.merchantOrderRef ? <div className="sub">{r.merchantOrderRef}</div> : null}
                   </td>
+                  {m.all ? (
+                    <td>
+                      {r.merchant?.name ?? ""}
+                      <div className="sub">{r.merchant?.code ?? ""}</div>
+                    </td>
+                  ) : null}
                   <td>
                     {r.recipientName}
                     <div className="sub">
@@ -96,7 +104,7 @@ function ReturnsDialog({ close, openParcel }: { close: () => void; openParcel: (
               ))}
               {!q.data?.items.length ? (
                 <tr>
-                  <td colSpan={7} className="empty-cell">
+                  <td colSpan={m.all ? 8 : 7} className="empty-cell">
                     {q.isLoading ? "Loading…" : q.isError ? describe(q.error) : `No returns${stage === "all" ? "" : " at this stage"}.`}
                   </td>
                 </tr>

@@ -18,7 +18,7 @@ import { NotifyService } from "../notifications/notify.service";
 import { OutboxService } from "../notifications/outbox.service";
 import { InboxService } from "../notifications/inbox.service";
 import { SessionService } from "../auth/session.service";
-import { memberInclude, memberView, merchantView } from "./merchant.views";
+import { loginView, memberInclude, memberView, merchantView } from "./merchant.views";
 import { PricingService } from "../pricing/pricing.service";
 import { businessColumns, matchLegacyPickup, pickupColumns, pickupHubInclude, resolveMerchantPlace, servingHub, type HubRef, type MerchantPlaceInput, type ResolvedPlace } from "./merchant-address";
 import type { Merchant } from "../../generated/prisma/client";
@@ -26,6 +26,7 @@ import { resolvePlace } from "../parcels/places";
 import type { MerchantKycService } from "./merchant-kyc.service";
 import type {
   addMemberSchema,
+  adminAddLoginSchema,
   adminUpdateMerchantSchema,
   listMerchantsQuerySchema,
   merchantApplicationSchema,
@@ -70,6 +71,22 @@ export class MerchantsService {
   kyc?: MerchantKycService;
 
   // ───────────── access ─────────────
+
+  /** Every merchant this person is an owner or staff member of (any status), by name: the merchant panel's switcher. */
+  async workspaces(actor: UserActor) {
+    const grants = await this.prisma.userRole.findMany({
+      where: { userId: actor.userId, role: { in: MERCHANT_ROLES }, merchantId: { not: null } },
+      select: { role: true, merchant: { select: { id: true, code: true, name: true, type: true, status: true } } },
+    });
+    const byMerchant = new Map<string, { id: string; code: string; name: string; type: string; status: string; role: Role }>();
+    for (const g of grants) {
+      if (!g.merchant) continue;
+      const seen = byMerchant.get(g.merchant.id);
+      // Owner wins when someone is both owner and staff of one merchant.
+      if (!seen || g.role === "MERCHANT_OWNER") byMerchant.set(g.merchant.id, { ...g.merchant, role: g.role });
+    }
+    return { items: [...byMerchant.values()].sort((a, b) => a.name.localeCompare(b.name)) };
+  }
 
   /**
    * The merchant a member is acting for, from their token's role grants (re-checked in the
@@ -375,11 +392,68 @@ export class MerchantsService {
             }
           : {}),
       },
-      include: { plan: true, ...pickupHubInclude, _count: { select: { parcels: true } } },
+      include: {
+        plan: true,
+        ...pickupHubInclude,
+        _count: { select: { parcels: true } },
+        // Who can sign in: owners first, then staff, oldest first.
+        members: { where: { role: { in: MERCHANT_ROLES } }, include: memberInclude, orderBy: [{ role: "asc" }, { createdAt: "asc" }] },
+      },
       ...pageArgs(query),
     });
     const page = toPage(rows, query.limit);
-    return { items: page.items.map(m => ({ ...merchantView(m), parcelCount: m._count.parcels })), nextCursor: page.nextCursor };
+    return {
+      items: page.items.map(({ members, ...m }) => ({ ...merchantView(m), parcelCount: m._count.parcels, logins: members.map(loginView) })),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /**
+   * Super admin sets up a login for a merchant: a known mobile gets this merchant too (its name, email and password
+   * stay; its sessions end so the merchant appears at the next sign-in), a new mobile gets an account with the
+   * password. No message is sent; the super admin shares the password.
+   */
+  async addLogin(actor: Actor, merchantId: string, input: z.infer<typeof adminAddLoginSchema>, meta: RequestMeta) {
+    const result = await this.prisma.$transaction(async tx => {
+      await advisoryLock(tx, `merchant-members:${merchantId}`);
+      const m = await tx.merchant.findUnique({ where: { id: merchantId }, select: { id: true, name: true } });
+      if (!m) throw notFound("Merchant");
+      const existing = await tx.user.findUnique({ where: { phone: input.phone }, include: { roles: { where: { merchantId, role: { in: MERCHANT_ROLES } }, select: { id: true } } } });
+      if (existing?.roles.length) throw conflict("ALREADY_A_MEMBER", `${existing.name} can already sign in to ${m.name}`);
+      if (existing && existing.status !== "ACTIVE") throw new AppError("USER_INACTIVE", "This person's account is suspended or deactivated", HttpStatus.UNPROCESSABLE_ENTITY);
+      let user = existing;
+      if (!user) {
+        if (input.email && (await tx.user.findUnique({ where: { email: input.email }, select: { id: true } }))) throw conflict("EMAIL_IN_USE", "This email address is already used by another account");
+        if (!input.password) throw new AppError("PASSWORD_REQUIRED", "Set a password for the new sign-in account", HttpStatus.UNPROCESSABLE_ENTITY);
+        user = await tx.user.create({
+          data: { name: input.name, phone: input.phone, email: input.email ?? null, passwordHash: await hashPassword(input.password) },
+          include: { roles: { where: { merchantId }, select: { id: true } } },
+        });
+      }
+      const grant = await tx.userRole.create({ data: { userId: user.id, role: "MERCHANT_OWNER", merchantId }, include: memberInclude });
+      // The login's name and mobile become the contact; its email only when it has one (never wipes the merchant's).
+      if (input.syncContact) await tx.merchant.update({ where: { id: merchantId }, data: { contactName: grant.user.name ?? input.name, contactPhone: grant.user.phone, contactEmail: grant.user.email ?? undefined } });
+      await this.audit.record(actor, { action: "merchant.login_add", entityType: "merchant", entityId: merchantId, data: { userRoleId: grant.id, userId: user.id, accountCreated: !existing, syncContact: input.syncContact } }, meta, tx);
+      return { login: loginView(grant), accountCreated: !existing, userId: user.id };
+    });
+    // An existing account's tokens carry its old roles: end them so the next sign-in opens this merchant too.
+    if (!result.accountCreated) await this.sessions.revokeAllForUser(result.userId, "role_change").catch(() => undefined);
+    this.publish(merchantId);
+    return { login: result.login, accountCreated: result.accountCreated };
+  }
+
+  /** Super admin takes a login off a merchant (it may leave the merchant without one); that person's sessions end. */
+  async removeLogin(actor: Actor, merchantId: string, userRoleId: string, meta: RequestMeta) {
+    const removed = await this.prisma.$transaction(async tx => {
+      await advisoryLock(tx, `merchant-members:${merchantId}`);
+      const grant = await tx.userRole.findFirst({ where: { id: userRoleId, merchantId, role: { in: MERCHANT_ROLES } } });
+      if (!grant) throw notFound("Login");
+      await tx.userRole.delete({ where: { id: grant.id } });
+      await this.audit.record(actor, { action: "merchant.login_remove", entityType: "merchant", entityId: merchantId, data: { userRoleId: grant.id, userId: grant.userId, role: grant.role } }, meta, tx);
+      return grant;
+    });
+    await this.sessions.revokeAllForUser(removed.userId, "merchant_access_removed");
+    this.publish(merchantId);
   }
 
   async detail(id: string) {

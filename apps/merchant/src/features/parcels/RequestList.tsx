@@ -95,6 +95,9 @@ export function RequestList({ kind }: { kind: ListKind }) {
   const [page, setPage] = useState(start?.page ?? 1);
   const [size, setSize] = useState(start?.size ?? 25);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
+  // All merchants: one of them, or all (the API scope).
+  const [only, setOnly] = useState("");
+  const scope = m.all && only ? `&merchantId=${only}` : m.q("&");
   const [search, setSearch] = useState(filters.q);
   const debounced = useDebounced(search, 350);
   useEffect(() => void kept.set(kind, { filters, page, size }), [kind, filters, page, size]);
@@ -104,11 +107,11 @@ export function RequestList({ kind }: { kind: ListKind }) {
   }, [debounced]);
 
   const base = useMemo(() => query(kind, filters), [kind, filters]);
-  const key = `${base}&limit=${size}&page=${page}`;
+  const key = `${base}&limit=${size}&page=${page}${scope}`;
   const list = useQuery({
     queryKey: ["m", "parcels", kind, key],
     queryFn: async () => {
-      const answer = await api<Answer>(`/parcels?${key}${m.q("&")}`);
+      const answer = await api<Answer>(`/parcels?${key}`);
       // The page emptied (its requests left the filters): the last page that still has rows.
       if (!answer.items.length && answer.total > 0 && answer.pages < page) setPage(answer.pages);
       return answer;
@@ -117,7 +120,7 @@ export function RequestList({ kind }: { kind: ListKind }) {
     staleTime: 15_000,
   });
   /** The filters' choices: from the newest requests (the classic panel used the ones it kept in the browser). */
-  const recent = useQuery({ queryKey: ["m", "parcels", "choices"], queryFn: () => api<{ items: Parcel[] }>(`/parcels?limit=200${m.q("&")}`), staleTime: 300_000 });
+  const recent = useQuery({ queryKey: ["m", "parcels", "choices", scope], queryFn: () => api<{ items: Parcel[] }>(`/parcels?limit=200${scope}`), staleTime: 300_000 });
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, list.data?.pages ?? 1);
@@ -168,7 +171,7 @@ export function RequestList({ kind }: { kind: ListKind }) {
       const params = new URLSearchParams(base);
       params.set("limit", "200");
       params.set("page", String(no));
-      const answer = await api<Answer>(`/parcels?${params}${m.q("&")}`);
+      const answer = await api<Answer>(`/parcels?${params}${scope}`);
       ids.push(...answer.items.map(p => p.trackingId));
       if (no >= answer.pages) break;
     }
@@ -185,7 +188,7 @@ export function RequestList({ kind }: { kind: ListKind }) {
     const params = new URLSearchParams(base);
     if (ticked.size) params.set("trackingIds", [...ticked].join(","));
     try {
-      const response = await apiRaw(`/merchants/me/parcels/export?${params}${m.q("&")}`);
+      const response = await apiRaw(`/merchants/me/parcels/export?${params}${scope}`);
       const name = /filename="?([^";]+)"?/.exec(response.headers.get("content-disposition") || "")?.[1] || "orders.xlsx";
       const url = URL.createObjectURL(await response.blob());
       const link = Object.assign(document.createElement("a"), { href: url, download: name });
@@ -252,6 +255,9 @@ export function RequestList({ kind }: { kind: ListKind }) {
         ) : (
           <SearchSelect size="sm" label="Payment" emptyLabel="COD and prepaid" search={false} options={[{ value: "cod", label: "Cash on delivery" }, { value: "prepaid", label: "Prepaid" }]} value={filters.payment} onChange={v => setFilters({ payment: v })} width={170} />
         )}
+        {m.all ? (
+          <SearchSelect size="sm" label="Merchant" emptyLabel={`All merchants (${m.inView.length})`} options={m.inView.map(w => ({ value: w.id, label: `${w.name} (${w.code})` }))} value={only} onChange={v => (setOnly(v), setPage(1), setTicked(new Set()))} width={200} />
+        ) : null}
         <SearchSelect size="sm" label="District" emptyLabel="All districts" options={choices.district.map(v => ({ value: v, label: v }))} value={filters.district} onChange={v => setFilters({ district: v })} width={160} />
         {filtered ? (
           <Button size="sm" onClick={() => (setSearch(""), setFiltersState(defaults(kind)), setPage(1), setTicked(new Set()))}>
@@ -267,6 +273,7 @@ export function RequestList({ kind }: { kind: ListKind }) {
                 <input type="checkbox" aria-label="Select visible records" checked={allTicked} onChange={() => setTicked(allTicked ? new Set() : new Set(rows.map(r => r.trackingId)))} />
               </th>
               <th>{m.doc ? "Consignment ID" : "Order ID"}</th>
+              {m.all ? <th>Merchant</th> : null}
               <th>{m.doc ? "Recipient" : "Customer"}</th>
               <th>Destination</th>
               <th>{m.doc ? "Document type" : "Item / service"}</th>
@@ -278,11 +285,11 @@ export function RequestList({ kind }: { kind: ListKind }) {
           </thead>
           <tbody>
             {rows.map(p => (
-              <Row key={p.trackingId} doc={m.doc} p={p} ticked={ticked.has(p.trackingId)} onTick={() => toggle(p.trackingId)} onOpen={() => setParams(s => (s.set("parcel", p.trackingId), s))} />
+              <Row key={p.trackingId} doc={m.doc} all={m.all} p={p} ticked={ticked.has(p.trackingId)} onTick={() => toggle(p.trackingId)} onOpen={() => setParams(s => (s.set("parcel", p.trackingId), s))} />
             ))}
             {!rows.length ? (
               <tr>
-                <td colSpan={9} className="empty-cell">
+                <td colSpan={m.all ? 10 : 9} className="empty-cell">
                   {list.isLoading ? "Loading…" : list.isError ? describe(list.error) : filtered ? `No ${noun}s match these filters.` : kind === "new" ? `No new ${noun}s. Create one or import a file.` : m.doc ? "No delivery requests yet. Create one with “New delivery request”." : "No orders yet. Create your first order or import a batch."}
                 </td>
               </tr>
@@ -328,7 +335,7 @@ export function RequestList({ kind }: { kind: ListKind }) {
   );
 }
 
-function Row({ p, doc, ticked, onTick, onOpen }: { p: Parcel; doc: boolean; ticked: boolean; onTick: () => void; onOpen: () => void }) {
+function Row({ p, doc, all, ticked, onTick, onOpen }: { p: Parcel; doc: boolean; all: boolean; ticked: boolean; onTick: () => void; onOpen: () => void }) {
   const [docType] = splitContents(p.contents);
   return (
     <tr className={ticked ? "ticked" : undefined}>
@@ -341,6 +348,12 @@ function Row({ p, doc, ticked, onTick, onOpen }: { p: Parcel; doc: boolean; tick
         </button>
         {p.merchantOrderRef ? <div className="sub">{p.merchantOrderRef}</div> : null}
       </td>
+      {all ? (
+        <td>
+          <div className="strong">{p.merchant?.name ?? ""}</div>
+          <div className="sub">{p.merchant?.code ?? ""}</div>
+        </td>
+      ) : null}
       <td>
         <div className="strong">{p.recipient?.name || "Recipient not set"}</div>
         <div className="sub">{localPhone(p.recipient?.phone)}</div>

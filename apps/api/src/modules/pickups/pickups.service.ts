@@ -18,6 +18,7 @@ import { env, runsJobs } from "../../config/env";
 import type { Merchant, PickupRequest, PickupSchedule, Prisma } from "../../generated/prisma/client";
 import { WebhooksService, type WebhookEvent } from "../notifications/webhooks.service";
 import { MerchantsService } from "../merchants/merchants.service";
+import { ALL_MERCHANTS, merchantScopeIds, merchantScopeShape } from "../merchants/merchant-scope";
 
 const DHAKA_OFFSET_MS = 6 * 3600_000;
 const DAY_MS = 86_400_000;
@@ -92,7 +93,8 @@ export const pickupRequestSchema = z
 
 export const merchantSelector = z.object({ merchantId: z.uuid("merchantId must be a valid id").optional() });
 export const listPickupRequestsQuerySchema = pageQuerySchema.extend({
-  merchantId: z.uuid().optional(),
+  /** A merchant, or "all" (a member's active merchants of merchantType: merchant panel › All merchants). */
+  ...merchantScopeShape,
   date: z.iso.date().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
@@ -298,12 +300,14 @@ export class PickupsService implements OnApplicationBootstrap {
   // ───────────── pickup requests ─────────────
 
   async listMine(actor: Actor, query: z.infer<typeof listPickupRequestsQuerySchema>) {
+    if (query.merchantId === ALL_MERCHANTS) return this.listWhere({ merchantId: { in: await merchantScopeIds(this.prisma, actor, query.merchantType) } }, query);
     const m = await this.merchants.resolveOwn(actor, query.merchantId);
     return this.listWhere({ merchantId: m.id }, query);
   }
 
+  /** Operations: every merchant's, or one merchant's ("all" is for merchant members only, so it filters nothing here). */
   async listAll(query: z.infer<typeof listPickupRequestsQuerySchema>) {
-    return this.listWhere(query.merchantId ? { merchantId: query.merchantId } : {}, query);
+    return this.listWhere(query.merchantId && query.merchantId !== ALL_MERCHANTS ? { merchantId: query.merchantId } : {}, query);
   }
 
   private async listWhere(where: Prisma.PickupRequestWhereInput, query: z.infer<typeof listPickupRequestsQuerySchema>) {

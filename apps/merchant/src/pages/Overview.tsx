@@ -16,7 +16,8 @@ import { Icon, type IconName } from "@panel/ui/Icon";
 import { Button, Metric, PageHeading, Panel, Pill } from "@panel/ui/kit";
 import { useMerchant } from "@/lib/merchant";
 import { openNewRequest } from "@/features/booking/NewRequest";
-import { ImportButtons } from "@/pages/Requests";
+import { actionPath, ImportButtons } from "@/pages/Requests";
+import { pickMerchantFor } from "@/features/workspace/ChooseMerchant";
 import { splitContents, type Parcel } from "@/features/parcels/model";
 import { pathOf } from "@/app/nav";
 
@@ -104,7 +105,7 @@ export default function Overview() {
           <>
             <PeriodSelect period={period} />
             <ImportButtons />
-            <Button variant="primary" icon="plus" onClick={() => void openNewRequest(openParcel)}>
+            <Button variant="primary" icon="plus" onClick={() => (m.all ? void pickMerchantFor(m, doc ? "New delivery request" : "Create order", actionPath("/overview", doc, "request")) : void openNewRequest(openParcel))}>
               {doc ? "New delivery request" : "Create order"}
             </Button>
           </>
@@ -115,7 +116,10 @@ export default function Overview() {
       <div className="metrics">
         {card(doc ? "Documents booked" : "Orders booked", num(r?.created), "box", r?.previous.created ? period.versus : period.words, r ? trend(r.created, r.previous.created) : null)}
         {card("Delivered", num(r?.delivered), "truck", r?.deliverySuccessRate == null ? `${num(r?.returned)} returned` : `${pct(r.deliverySuccessRate)} success · ${num(r.returned)} returned`, r ? trend(r.delivered, r.previous.delivered) : null)}
-        {doc
+        {/* All merchants: money is never added up across merchants (the API sends no values or charges). */}
+        {m.all
+          ? card("Merchants", num(m.inView.length), "users", "money stays per merchant · open one for Balance")
+          : doc
           ? st?.money
             ? card("Waiting for the bill", money(st.money.unbilled.charges), "wallet", `${num(st.money.unbilled.parcels)} delivered · billed monthly`)
             : card("Delivery charges", money(r?.deliveryCharges), "wallet", period.words, r ? trend(r.deliveryCharges, r.previous.deliveryCharges) : null)

@@ -24,7 +24,7 @@ export interface Parcel {
   charges: { base: number; weight: number; service: number; codFee: number; discount: number; total: number };
   returnInfo?: { receivedAt?: string | null } | null;
   events?: { status?: string; title?: string; description?: string | null; location?: string | null; at?: string; internal?: boolean; createdAt?: string }[];
-  merchant?: { id: string; name?: string } | null;
+  merchant?: { id: string; name?: string; code?: string } | null;
 }
 
 /** Statuses that end a parcel's journey (no label to print). */

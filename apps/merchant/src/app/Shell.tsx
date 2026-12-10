@@ -13,7 +13,7 @@ import { ago, num } from "@panel/lib/format";
 import { Icon } from "@panel/ui/Icon";
 import { confirm, openForm } from "@panel/ui/dialogs";
 import { toast, toastError } from "@panel/ui/toast";
-import { useMerchant } from "@/lib/merchant";
+import { panelFor, useMerchant } from "@/lib/merchant";
 import { GROUP_LABEL, labelOf, legacyPath, PAGES, slugOf } from "./nav";
 import { GlobalSearch } from "@/features/parcels/GlobalSearch";
 import "./sidebar.css";
@@ -98,13 +98,30 @@ function Sidebar() {
   };
   const switchWorkspace = async () => {
     if (m.workspaces.length < 2) return toast(`You're viewing the ${m.merchant.name} workspace (${m.merchant.code}).`);
+    const both = m.allChoices.length > 1;
+    const current = m.all ? `all:${m.merchant.type}` : m.merchant.id;
     const v = await openForm({
       title: "Switch workspace",
+      description: m.allChoices.length ? "All merchants shows your merchants' requests, pickups and counts together." : undefined,
       submit: "Switch",
-      fields: [{ id: "id", label: "Workspace", type: "select", value: m.merchant.id, options: m.workspaces.map(w => ({ value: w.id, label: `${w.name} (${w.code})` })) }],
+      fields: [
+        {
+          id: "id",
+          label: "Workspace",
+          type: "select",
+          required: true,
+          value: current,
+          options: [
+            ...m.allChoices.map(c => ({ value: `all:${c.type}`, label: `All merchants (${c.count})${both ? ` · ${panelFor(c.type).typeLabel}` : ""}`, group: "Together" })),
+            ...m.workspaces.map(w => ({ value: w.id, label: `${w.name} (${w.code})${w.status === "ACTIVE" ? "" : " · not active"}`, group: "One merchant" })),
+          ],
+        },
+      ],
     });
-    const chosen = v && m.workspaces.find(w => w.id === v.id);
-    if (chosen && chosen.id !== m.merchant.id) m.switchTo(chosen);
+    if (!v || v.id === current) return;
+    if (v.id.startsWith("all:")) return m.switchTo({ all: true, type: v.id.slice(4) as "ECOMMERCE" | "BANKING_FINANCIAL" });
+    const chosen = m.workspaces.find(w => w.id === v.id);
+    if (chosen) m.switchTo(chosen);
   };
   const groups = (["workspace", "manage", "help"] as const).map(g => ({ g, pages: PAGES.filter(p => p.group === g) }));
   return (

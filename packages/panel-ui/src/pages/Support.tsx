@@ -19,6 +19,7 @@ import { localPhone } from "../lib/format";
 import { Button, Empty, Loading, Metric, PageHeading, Panel, Pill } from "../ui/kit";
 import { prompt } from "../ui/dialogs";
 import { toast, toastError } from "../ui/toast";
+import { fetchTickets, REQUESTER_ROLES, STAFF_ROLES, useInboxTickets, type Ticket } from "./supportTickets";
 
 const STATUSES = ["Open", "In progress", "Waiting for requester", "Resolved", "Closed"];
 const CATEGORIES = ["Delivery issue", "Pickup or collection", "COD / payment", "Account / API", "Rider or safety", "Other"];
@@ -28,41 +29,12 @@ const PRIORITIES: [string, string][] = [
   ["HIGH", "High"],
   ["URGENT", "Urgent"],
 ];
-// packages/shared/src/roles.ts: support:manage and support:create.
-const STAFF_ROLES = ["SUPER_ADMIN", "OPS_MANAGER", "SUPPORT_AGENT"];
-const REQUESTER_ROLES = ["CUSTOMER", "MERCHANT_OWNER", "MERCHANT_STAFF", "RIDER", "HUB_OPERATOR", ...STAFF_ROLES];
 const APPLICATION_CATEGORIES = ["Rider application", "Franchise application"];
 const MAX_BYTES = 5 * 1024 * 1024;
 const EXTENSIONS = ["png", "jpg", "jpeg", "webp", "gif", "heic", "heif", "pdf", "doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx", "txt"];
 const ACCEPT = "image/*,.heic,.heif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt";
 const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString() : "");
 
-interface Sla {
-  state: string;
-  firstResponseAt?: string | null;
-  firstResponseDueAt?: string | null;
-  firstResponseBreached?: boolean;
-  resolutionDueAt?: string | null;
-  paused?: boolean;
-  escalationLevel?: number;
-}
-interface Ticket {
-  number: string;
-  status: string;
-  statusLabel: string;
-  priority: string;
-  subject: string;
-  category: string;
-  relatedRef?: string | null;
-  requester: { id: string; name: string; phone?: string | null };
-  assignee: { id: string; name: string } | null;
-  lastMessage?: { preview: string } | null;
-  messageCount: number;
-  createdAt: string;
-  updatedAt: string;
-  sla?: Sla | null;
-  survey?: { rating?: number } | null;
-}
 interface Message {
   id: string;
   body: string;
@@ -84,17 +56,6 @@ interface Application {
 }
 
 const tone = (status: string) => (status === "Resolved" || status === "Closed" ? "good" : status === "In progress" ? "info" : status === "Waiting for requester" ? "warn" : "neutral");
-
-async function fetchTickets() {
-  const all: Ticket[] = [];
-  let cursor: string | null = null;
-  do {
-    const page: { items: Ticket[]; nextCursor: string | null } = await api(`/support/tickets?limit=200${cursor ? `&cursor=${cursor}` : ""}`);
-    all.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor && all.length < 1000);
-  return all;
-}
 
 function readFile(file: File) {
   if (file.size > MAX_BYTES) throw new Error(`${file.name} is larger than 5 MB.`);
@@ -319,24 +280,14 @@ function Desk() {
 
 function Inbox() {
   const inbox = true;
-  const { user, hasRole } = useAuth();
+  const { hasRole } = useAuth();
   const qc = useQueryClient();
   const staff = inbox && hasRole(...STAFF_ROLES);
   const allowed = hasRole(...REQUESTER_ROLES);
   const [params, setParams] = useSearchParams();
   const prefill = params.get("compose") ? { subject: params.get("subject") || "", category: params.get("category") || "", relatedRef: params.get("related") || "", message: params.get("message") || "" } : null;
   const [composer, setComposer] = useState(!!prefill);
-  const tickets = useQuery({
-    queryKey: ["support", "tickets", user?.id],
-    queryFn: async () => {
-      const items = await fetchTickets();
-      // Staff see every ticket; outside the inbox only their own.
-      return staff ? items : items.filter(t => t.requester.id === user?.id);
-    },
-    enabled: allowed,
-    staleTime: 15_000,
-  });
-  useLive(["ticket.updated", "application.updated"], () => void qc.invalidateQueries({ queryKey: ["support"] }), { fallbackMs: 120_000 });
+  const tickets = useInboxTickets();
   const list = useMemo(() => [...(tickets.data ?? [])].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)), [tickets.data]);
   const wanted = params.get("ticket")?.toUpperCase() || "";
   const [selected, setSelected] = useState(wanted);

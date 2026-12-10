@@ -13,6 +13,7 @@ import type { Prisma } from "../../generated/prisma/client";
 import { STYLE, writeXlsx, type Cell } from "../imports/xlsx/xlsx-writer";
 import { ParcelsService } from "./parcels.service";
 import type { exportParcelsQuerySchema } from "./parcels.schemas";
+import { ALL_MERCHANTS, merchantScopeIds, ownsAll } from "../merchants/merchant-scope";
 
 /**
  * All parcels › Export: the parcels the page's filters match (or the ticked rows) as an .xlsx file.
@@ -147,7 +148,10 @@ const CHARGE: Column = { header: "Delivery charge (BDT)", width: 13, value: p =>
 const RETURN_CHARGE = RETURNED.find(c => c.header === "Return charge (BDT)")!;
 
 /** A merchant's file: its own parcels, by merchant type and status, nothing internal. */
-export function merchantExportColumns(opts: { statuses?: readonly string[]; ecommerce: boolean; owner: boolean }): Column[] {
+/** All merchants (a member of several): which of their merchants each row belongs to. */
+const MERCHANT_OF_ROW: Column = { header: "Merchant", width: 30, value: p => (p.merchant ? `${p.merchant.code} — ${p.merchant.name}` : "") };
+
+export function merchantExportColumns(opts: { statuses?: readonly string[]; ecommerce: boolean; owner: boolean; merchantColumn?: boolean }): Column[] {
   const delivered = !!opts.statuses?.includes("DELIVERED");
   const returned = !!opts.statuses?.some(s => s === "RETURNED" || s === "RETURN_SCHEDULED");
   const place = ["Recipient", "Recipient phone", "Address", "District", "Zone", "Service", "Delivery type", "Priority"].map(column);
@@ -156,6 +160,7 @@ export function merchantExportColumns(opts: { statuses?: readonly string[]; ecom
     ? [{ header: "Product", width: 24, value: p => p.productLabel ?? p.productName ?? p.contents ?? "" }, column("Weight (kg)"), COD]
     : [{ header: "Document", width: 26, value: p => p.contents || p.productLabel || p.productName || "" }, { header: "Origin branch", width: 16, value: p => p.originBranchCode ?? "" }];
   return [
+    ...(opts.merchantColumn ? [MERCHANT_OF_ROW] : []),
     ...["Date (first status)", "Tracking ID", "Reference no", "Status", "Status update date"].map(column),
     ...place,
     ...kind,
@@ -182,7 +187,7 @@ export class ParcelExportService {
   ) {}
 
   async export(actor: Actor, query: z.infer<typeof exportParcelsQuerySchema>, meta: RequestMeta) {
-    const merchant = query.merchantId ? await this.prisma.merchant.findUnique({ where: { id: query.merchantId }, select: { type: true, name: true } }) : null;
+    const merchant = query.merchantId && query.merchantId !== ALL_MERCHANTS ? await this.prisma.merchant.findUnique({ where: { id: query.merchantId }, select: { type: true, name: true } }) : null;
     const ecommerce = query.line === "ECOMMERCE" || merchant?.type === "ECOMMERCE";
     const columns = exportColumns({ statuses: query.status, ecommerce });
 
@@ -191,6 +196,14 @@ export class ParcelExportService {
 
   /** A merchant's own parcels (merchant panels › New orders / All orders). */
   async merchantExport(actor: Actor, query: z.infer<typeof exportParcelsQuerySchema>, meta: RequestMeta) {
+    if (query.merchantId === ALL_MERCHANTS) {
+      // All merchants: the member's active merchants of the type, with a Merchant column; charges only for an owner of every one.
+      const ids = await merchantScopeIds(this.prisma, actor, query.merchantType);
+      const owner = await ownsAll(this.prisma, actor, ids);
+      const ecommerce = (query.merchantType ?? (await this.prisma.merchant.findUniqueOrThrow({ where: { id: ids[0] }, select: { type: true } })).type) === "ECOMMERCE";
+      const columns = merchantExportColumns({ statuses: query.status, ecommerce, owner, merchantColumn: true });
+      return this.write(actor, query, columns, "all-merchants", "merchant.parcel_export", meta);
+    }
     const own = merchantIdsOf(actor);
     const merchantId = query.merchantId ?? own[0];
     if (!merchantId || !own.includes(merchantId)) throw new AppError("FORBIDDEN", "This export is for your own merchant account", HttpStatus.FORBIDDEN);

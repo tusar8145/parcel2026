@@ -5,14 +5,16 @@
  *   - Recurring pickups (/merchants/me/pickup-schedules: list, pause / resume, remove, add) and Request a pickup
  *   - Pickup requests list: every request with its origin branch, pickup place and pickup status (server-paged)
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
+import { pickMerchantFor } from "@/features/workspace/ChooseMerchant";
 import { normalizeBdPhone, bdPhoneProblem } from "@delivery-fast/shared/dist/phone.js";
 import { api, describe } from "@panel/lib/api";
 import { addressText, num, when } from "@panel/lib/format";
 import { confirm, openCustom, openForm } from "@panel/ui/dialogs";
 import { Icon } from "@panel/ui/Icon";
+import { SearchSelect } from "@panel/ui/SearchSelect";
 import { Button, Metric, PageHeading, Panel, Pill, useDebounced } from "@panel/ui/kit";
 import { toast } from "@panel/ui/toast";
 import { useMerchant } from "@/lib/merchant";
@@ -39,6 +41,7 @@ interface PickupRequest {
   zone?: string;
   expectedParcels: number;
   schedule?: { name: string } | null;
+  merchant?: { id: string; code?: string; name?: string };
 }
 interface Schedule {
   id: string;
@@ -64,9 +67,10 @@ function pickupStatus(p: Full) {
 export default function Pickups() {
   const m = useMerchant();
   const qc = useQueryClient();
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const stats = useQuery({ queryKey: ["m", "stats", "nav"], queryFn: () => api<{ parcels: { awaitingPickup: number; awaitingDropOff?: number; byStatus: Record<string, number> }; today: { pickedUp: number } }>(`/merchants/me/stats?period=7d${m.q("&")}`) });
-  const schedules = useQuery({ queryKey: ["m", "pickup-schedules"], queryFn: () => api<{ items: Schedule[] }>(`/merchants/me/pickup-schedules${m.q()}`).then(r => r.items, () => [] as Schedule[]) });
+  // Recurring pickups belong to one merchant: not loaded in All merchants.
+  const schedules = useQuery({ queryKey: ["m", "pickup-schedules"], queryFn: () => api<{ items: Schedule[] }>(`/merchants/me/pickup-schedules${m.q()}`).then(r => r.items, () => [] as Schedule[]), enabled: !m.all });
   const upcoming = useQuery({ queryKey: ["m", "pickup-requests"], queryFn: () => api<{ items: PickupRequest[] }>(`/merchants/me/pickup-requests?from=${dhakaToday()}&limit=50${m.q("&")}`).then(r => r.items, () => [] as PickupRequest[]) });
   const reload = () => qc.invalidateQueries({ queryKey: ["m"] });
   const st = stats.data;
@@ -74,16 +78,31 @@ export default function Pickups() {
   const open = (upcoming.data ?? []).filter(r => r.status === "REQUESTED" || r.status === "ASSIGNED");
   const active = (schedules.data ?? []).filter(s => s.active).length;
 
-  async function cancelPickup(id: string) {
+  async function cancelPickup(r: PickupRequest) {
     if (!(await confirm({ title: "Cancel this pickup?", message: "The rider won't come for it.", ok: "Cancel pickup", cancel: "Keep it", danger: true }))) return;
     try {
-      await api(`/merchants/me/pickup-requests/${id}/cancel${m.q()}`, { method: "POST" });
+      // All merchants: the request's own merchant.
+      await api(`/merchants/me/pickup-requests/${r.id}/cancel${m.all && r.merchant ? `?merchantId=${r.merchant.id}` : m.q()}`, { method: "POST" });
       toast("Pickup cancelled.");
     } catch (e) {
       toast(describe(e), "bad");
     }
     void reload();
   }
+
+  const openRecurring = () => void openCustom(close => <Recurring close={() => close()} />, "wide");
+  const askPickup = () => void requestPickup(m.q(), placeText(m.merchant.pickup as never) || String(m.merchant.pickupAddress ?? ""), reload);
+  // ?new=pickup | recurring (All merchants › the chosen merchant): open the form once, then leave the address clean.
+  const wanted = params.get("new");
+  useEffect(() => {
+    if (!wanted || m.all) return;
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+    if (wanted === "pickup") askPickup();
+    else if (wanted === "recurring") openRecurring();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, m.all]);
 
   return (
     <>
@@ -92,10 +111,10 @@ export default function Pickups() {
         subtitle={m.doc ? "Schedule branch document pickups and manage recurring courier collections." : "Schedule, review, and manage parcel and document collections."}
         actions={
           <>
-            <Button icon="clock" onClick={() => void openCustom(close => <Recurring close={() => close()} />, "wide")}>
+            <Button icon="clock" onClick={() => (m.all ? void pickMerchantFor(m, "Recurring pickups", "/pickup-requests?new=recurring") : openRecurring())}>
               Recurring pickups
             </Button>
-            <Button variant="primary" icon="plus" onClick={() => void requestPickup(m.q(), placeText(m.merchant.pickup as never) || String(m.merchant.pickupAddress ?? ""), reload)}>
+            <Button variant="primary" icon="plus" onClick={() => (m.all ? void pickMerchantFor(m, "Request a pickup", "/pickup-requests?new=pickup") : askPickup())}>
               Request a pickup
             </Button>
           </>
@@ -113,6 +132,7 @@ export default function Pickups() {
             <thead>
               <tr>
                 <th>Pickup</th>
+                {m.all ? <th>Merchant</th> : null}
                 <th>When</th>
                 <th>Schedule</th>
                 <th>Address</th>
@@ -125,6 +145,12 @@ export default function Pickups() {
               {open.map(r => (
                 <tr key={r.id}>
                   <td className="strong">{r.number}</td>
+                  {m.all ? (
+                    <td>
+                      {r.merchant?.name ?? ""}
+                      <span className="sub">{r.merchant?.code ?? ""}</span>
+                    </td>
+                  ) : null}
                   <td className="nowrap">
                     {dateOnly(`${r.date}T00:00:00+06:00`)} · {windowLabel(r)}
                   </td>
@@ -136,7 +162,7 @@ export default function Pickups() {
                   </td>
                   <td>
                     {r.status === "REQUESTED" ? (
-                      <Button size="sm" onClick={() => cancelPickup(r.id)}>
+                      <Button size="sm" onClick={() => cancelPickup(r)}>
                         Cancel
                       </Button>
                     ) : null}
@@ -145,7 +171,7 @@ export default function Pickups() {
               ))}
               {!open.length ? (
                 <tr>
-                  <td colSpan={7} className="empty-cell">
+                  <td colSpan={m.all ? 8 : 7} className="empty-cell">
                     {upcoming.data ? "No scheduled pickups. Set up a recurring pickup or request one." : "Loading…"}
                   </td>
                 </tr>
@@ -166,21 +192,29 @@ function PickupList({ openParcel }: { openParcel: (id: string) => void }) {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(25);
   const [search, setSearch] = useState("");
+  // All merchants: one merchant of the view, or all of them.
+  const [only, setOnly] = useState("");
   const q = useDebounced(search, 350);
-  const key = `limit=${size}&page=${page}${q.trim().length >= 2 ? `&q=${encodeURIComponent(q.trim())}` : ""}`;
-  const list = useQuery({ queryKey: ["m", "parcels", "pickups", key], queryFn: () => api<{ items: Full[]; total: number; pages: number }>(`/parcels?${key}${m.q("&")}`), placeholderData: keepPreviousData, staleTime: 15_000 });
+  const key = `limit=${size}&page=${page}${q.trim().length >= 2 ? `&q=${encodeURIComponent(q.trim())}` : ""}${m.all && only ? `&merchantId=${only}` : m.q("&")}`;
+  const list = useQuery({ queryKey: ["m", "parcels", "pickups", key], queryFn: () => api<{ items: Full[]; total: number; pages: number }>(`/parcels?${key}`), placeholderData: keepPreviousData, staleTime: 15_000 });
   const rows = list.data?.items ?? [];
   return (
     <Panel
       title="Pickup requests list"
       subtitle="Newest first · updates live"
-      tools={<input className="input sm" type="search" placeholder="Search pickup requests..." aria-label="Search pickup requests" value={search} onChange={e => (setSearch(e.target.value), setPage(1))} style={{ width: 240 }} />}
+      tools={
+        <>
+          {m.all ? <SearchSelect size="sm" label="Merchant" emptyLabel={`All merchants (${m.inView.length})`} options={m.inView.map(w => ({ value: w.id, label: `${w.name} (${w.code})` }))} value={only} onChange={v => (setOnly(v), setPage(1))} width={200} /> : null}
+          <input className="input sm" type="search" placeholder="Search pickup requests..." aria-label="Search pickup requests" value={search} onChange={e => (setSearch(e.target.value), setPage(1))} style={{ width: 240 }} />
+        </>
+      }
     >
       <div className="table-wrap">
         <table className="table">
           <thead>
             <tr>
               <th>Request ID</th>
+              {m.all ? <th>Merchant</th> : null}
               <th>{m.doc ? "Origin branch" : "Merchant contact"}</th>
               <th>Pickup location</th>
               <th>{m.doc ? "Document batches" : "Packages"}</th>
@@ -196,6 +230,7 @@ function PickupList({ openParcel }: { openParcel: (id: string) => void }) {
                     {p.trackingId}
                   </button>
                 </td>
+                {m.all ? <td>{p.merchant?.name ?? ""}</td> : null}
                 <td>{m.doc ? p.originBranchCode || p.sender?.name || "—" : p.sender?.name || "—"}</td>
                 <td>{[p.pickup?.area, p.pickup?.zone, p.pickup?.district].filter(Boolean).join(", ") || "—"}</td>
                 <td>{p.type === "DOCUMENT" ? "1 document" : "1 parcel"}</td>
@@ -207,7 +242,7 @@ function PickupList({ openParcel }: { openParcel: (id: string) => void }) {
             ))}
             {!rows.length ? (
               <tr>
-                <td colSpan={6} className="empty-cell">
+                <td colSpan={m.all ? 7 : 6} className="empty-cell">
                   {list.isLoading ? "Loading…" : list.isError ? describe(list.error) : "No pickup requests yet. Every order you create is collected from your pickup address."}
                 </td>
               </tr>

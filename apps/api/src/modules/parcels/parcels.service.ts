@@ -15,6 +15,7 @@ import { WebhooksService } from "../notifications/webhooks.service";
 import { NotifyService } from "../notifications/notify.service";
 import { PricingService } from "../pricing/pricing.service";
 import { actorLabel, hasRole, merchantIdsOf, type Actor } from "../../common/auth/actor";
+import { ALL_MERCHANTS, merchantScopeIds } from "../merchants/merchant-scope";
 import type { RequestMeta } from "../../common/auth/decorators";
 import { AppError, forbidden, notFound } from "../../common/errors";
 import { nextTrackingId, normalizeTrackingId } from "../../common/counters";
@@ -453,7 +454,8 @@ export class ParcelsService {
         {
           status: query.status?.length ? { in: query.status } : undefined,
           channel: query.channel,
-          merchantId: query.merchantId,
+          // "all": the member's active merchants (of merchantType) — merchant panel › All merchants.
+          merchantId: query.merchantId === ALL_MERCHANTS ? { in: await merchantScopeIds(this.prisma, actor, query.merchantType) } : query.merchantId,
           currentHubId: query.hubId,
           intake: query.intake,
           dropOffHubId: query.dropOffHubId,

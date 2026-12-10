@@ -9,10 +9,10 @@ import { useNavigate, useSearchParams } from "react-router";
 import { saveCsv } from "@panel/lib/csv";
 import { Button, Metric, PageHeading, Panel, Pill, Tabs } from "@panel/ui/kit";
 import { Select } from "@panel/ui/Select";
-import { contactOf, dateOf, num, packageLabel, SERVICES, STATUS_LABEL, TYPE_LABEL, useMerchants, useOverview, type Merchant, type MerchantType } from "@/lib/admin";
-import { inviteMerchant, manageMerchant, openInvites, openKycQueue } from "@/features/merchants";
+import { contactOf, dateOf, num, packageLabel, phoneText, SERVICES, STATUS_LABEL, TYPE_LABEL, useMerchants, useOverview, when, type Merchant, type MerchantType } from "@/lib/admin";
+import { inviteMerchant, manageMerchant, openInvites, openKycQueue, setUpLogin } from "@/features/merchants";
 
-type Tab = "active" | "suspended" | "all";
+type Tab = "active" | "suspended" | "nologin" | "all";
 const TAB_KEY = "df-status-tabs";
 const OPEN = ["PENDING_REVIEW", "INFO_REQUESTED", "REJECTED"];
 
@@ -57,8 +57,8 @@ function Merchants({ type }: { type: MerchantType }) {
   const hubs = new Map<string, string>();
   for (const m of rows) if (m.pickupHub) hubs.set(m.pickupHub.id, m.pickupHub.name);
   const q = search.trim().toLowerCase();
-  const inTab = (m: Merchant, t: Tab) => (t === "active" ? m.status === "ACTIVE" : t === "suspended" ? m.status !== "ACTIVE" : true);
-  const filtered = rows.filter(m => (!q || [m.name, m.code, m.contactName, m.contactEmail, m.contactPhone].some(v => String(v ?? "").toLowerCase().includes(q))) && (!hub || (hub === "none" ? !m.pickupHub : m.pickupHub?.id === hub)));
+  const inTab = (m: Merchant, t: Tab) => (t === "active" ? m.status === "ACTIVE" : t === "suspended" ? m.status !== "ACTIVE" : t === "nologin" ? !m.logins?.length : true);
+  const filtered = rows.filter(m => (!q || [m.name, m.code, m.contactName, m.contactEmail, m.contactPhone, ...(m.logins ?? []).flatMap(l => [l.name, l.phone, l.email])].some(v => String(v ?? "").toLowerCase().includes(q))) && (!hub || (hub === "none" ? !m.pickupHub : m.pickupHub?.id === hub)));
   const shown = filtered.filter(m => inTab(m, tab));
   const activity = (id: string) => overview.data?.merchantActivity.find(a => a.merchantId === id);
   const noun = docs ? "Banking & Financial" : "e-commerce";
@@ -78,8 +78,8 @@ function Merchants({ type }: { type: MerchantType }) {
               icon="download"
               onClick={() =>
                 saveCsv(`${docs ? "document" : "ecommerce"}-merchants.csv`, [
-                  ["ID", "Name", "Owner", "Email", "Plan", "Services", "Joined", "Shipments", "Status"],
-                  ...rows.map(m => [m.code, m.name, m.contactName, contactOf(m), packageLabel(m), SERVICES[m.type], dateOf(m.createdAt), num(activity(m.id)?.parcelsThisMonth), STATUS_LABEL[m.status]]),
+                  ["ID", "Name", "Owner", "Email", "Login", "Plan", "Services", "Joined", "Shipments", "Status"],
+                  ...rows.map(m => [m.code, m.name, m.contactName, contactOf(m), (m.logins ?? []).map(l => [l.name, l.phone].filter(Boolean).join(" ")).join("; ") || "No login", packageLabel(m), SERVICES[m.type], dateOf(m.createdAt), num(activity(m.id)?.parcelsThisMonth), STATUS_LABEL[m.status]]),
                 ])
               }
             >
@@ -124,6 +124,7 @@ function Merchants({ type }: { type: MerchantType }) {
             tabs={[
               { id: "active", label: "Active", count: filtered.filter(m => inTab(m, "active")).length },
               { id: "suspended", label: "Suspended", count: filtered.filter(m => inTab(m, "suspended")).length },
+              { id: "nologin", label: "No login", count: filtered.filter(m => inTab(m, "nologin")).length },
               { id: "all", label: "All", count: filtered.length },
             ]}
           />
@@ -134,6 +135,7 @@ function Merchants({ type }: { type: MerchantType }) {
               <tr>
                 <th>{docs ? "Merchant" : "Store / merchant"}</th>
                 <th>Primary contact</th>
+                <th>Login</th>
                 <th>Hub</th>
                 <th>Package</th>
                 <th className="num">Shipments MTD</th>
@@ -156,6 +158,9 @@ function Merchants({ type }: { type: MerchantType }) {
                     <span className="sub">{contactOf(m)}</span>
                   </td>
                   <td>
+                    <LoginCell m={m} />
+                  </td>
+                  <td>
                     {m.pickupHub ? m.pickupHub.name : <span className="faint">No hub</span>}
                     {m.pickupZone ? <span className="sub">{`${m.pickupZone}, ${m.pickupDistrict}`}</span> : null}
                   </td>
@@ -174,7 +179,7 @@ function Merchants({ type }: { type: MerchantType }) {
               ))}
               {!shown.length ? (
                 <tr>
-                  <td colSpan={8} className="faint" style={{ textAlign: "center" }}>
+                  <td colSpan={9} className="faint" style={{ textAlign: "center" }}>
                     {merchants.isLoading ? "Loading…" : rows.length ? "No accounts match." : `No ${docs ? "document" : "e-commerce"} merchant accounts yet.`}
                   </td>
                 </tr>
@@ -183,6 +188,29 @@ function Merchants({ type }: { type: MerchantType }) {
           </table>
         </div>
       </Panel>
+    </>
+  );
+}
+
+/** Who can sign in: the first login (name, mobile, last sign-in) and "+N more"; none → "No login" and Set up login. */
+function LoginCell({ m }: { m: Merchant }) {
+  const [first, ...rest] = m.logins ?? [];
+  if (!first)
+    return (
+      <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <Pill tone="bad">No login</Pill>
+        <Button size="sm" onClick={() => void setUpLogin(m)}>
+          Set up login
+        </Button>
+      </span>
+    );
+  const contact = first.phone ? phoneText(first.phone) : first.email || "";
+  return (
+    <>
+      {first.name || "—"}
+      {first.status !== "ACTIVE" ? <Pill tone="bad">{first.status === "SUSPENDED" ? "Suspended" : "Disabled"}</Pill> : null}
+      {rest.length ? <span className="faint">{` +${rest.length} more`}</span> : null}
+      <span className="sub">{`${contact} · ${first.lastLoginAt ? `Last sign-in ${when(first.lastLoginAt)}` : "Not signed in yet"}`}</span>
     </>
   );
 }

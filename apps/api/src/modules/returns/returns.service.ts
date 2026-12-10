@@ -18,6 +18,7 @@ import { LedgerService } from "../finance/ledger.service";
 import { ParcelWorkflowService, parcelEvent, type AfterCommit } from "../parcels/parcel-workflow.service";
 import { assertRiderAssignable, opsHubScope } from "../parcels/ops-scope";
 import { recordFranchiseReturn } from "../franchise/franchise-commission";
+import { ALL_MERCHANTS, merchantScopeIds, merchantScopeShape } from "../merchants/merchant-scope";
 import { returnChargeFor } from "./return-charge";
 import { codeVariants } from "../ops/ops-common";
 import { HubDeskService } from "../parcels/hub-desk.service";
@@ -83,7 +84,7 @@ export const returnRequestSchema = z.object({ reason });
 export const listReturnsQuerySchema = pageQuerySchema.extend({
   /** requested: asked for (or scheduled for return), not yet on a run · scheduled: on a run · returned: back with the merchant · received: merchant confirmed. */
   stage: z.enum(["requested", "scheduled", "returned", "received", "all"]).default("all"),
-  merchantId: z.uuid().optional(),
+  ...merchantScopeShape,
   q: z.string().trim().max(60).optional(),
 });
 export const createReturnRunSchema = z.object({
@@ -234,7 +235,10 @@ export class ReturnsService {
   // ───────────── merchant side ─────────────
 
   async list(actor: Actor, query: z.infer<typeof listReturnsQuerySchema>) {
-    if (query.merchantId && !isStaff(actor) && !merchantIdsOf(actor).includes(query.merchantId)) throw forbidden("You're not a member of this merchant");
+    // "all": the member's active merchants (merchant panel › All merchants).
+    const merchantWhere: Prisma.ParcelWhereInput["merchantId"] =
+      query.merchantId === ALL_MERCHANTS ? { in: await merchantScopeIds(this.prisma, actor, query.merchantType) } : (query.merchantId ?? { not: null });
+    if (query.merchantId && query.merchantId !== ALL_MERCHANTS && !isStaff(actor) && !merchantIdsOf(actor).includes(query.merchantId)) throw forbidden("You're not a member of this merchant");
     const stageWhere: Record<string, Prisma.ParcelWhereInput> = {
       // Asked for and not on a run yet, including parcels scheduled for return without a run.
       requested: { OR: [{ returnRequestedAt: { not: null }, status: { in: RETURNABLE } }, { status: "RETURN_SCHEDULED", returnRunId: null }] },
@@ -248,7 +252,7 @@ export class ReturnsService {
       where: {
         AND: [
           this.scope(actor),
-          { merchantId: query.merchantId ?? { not: null } },
+          { merchantId: merchantWhere },
           stageWhere[query.stage],
           q ? { OR: [{ trackingId: { contains: q } }, { merchantOrderRef: { contains: query.q, mode: "insensitive" } }, { recipientName: { contains: query.q, mode: "insensitive" } }] } : {},
         ],

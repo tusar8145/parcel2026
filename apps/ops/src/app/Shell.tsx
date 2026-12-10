@@ -21,6 +21,7 @@ import { internalLink } from "./links";
 import { PhoneScannerButton } from "@/features/scan/PhoneScanner";
 import { openShareFiles } from "@/features/account/ShareFiles";
 import GlobalSearch from "@/features/parcels/GlobalSearch";
+import { isOpenTicket, useInboxTickets } from "@panel/pages/supportTickets";
 
 const CHIP = { live: "Live", connecting: "Connecting…", offline: "Offline · retrying" };
 
@@ -115,13 +116,12 @@ function useMenuCounts() {
 
 function Sidebar() {
   const ops = useOps();
-  const { user, hasRole } = useAuth();
+  const { hasRole } = useAuth();
   const allowed = allowedViews(ops.menu);
-  // Open support tickets, once the Support page has loaded them (shared/support.js counted them the same way).
+  // Open support tickets: the Support page's own list, loaded with the panel and kept live.
   const qc = useQueryClient();
-  const ticketsKey = ["support", "tickets", user?.id];
-  const tickets = useQuery<{ statusLabel: string }[]>({ queryKey: ticketsKey, queryFn: () => qc.getQueryData<{ statusLabel: string }[]>(ticketsKey) ?? [], enabled: false });
-  const openTickets = (tickets.data ?? []).filter(t => !["Resolved", "Closed"].includes(t.statusLabel)).length;
+  const tickets = useInboxTickets();
+  const openTickets = (tickets.data ?? []).filter(isOpenTicket).length;
   const countOf = useMenuCounts();
   // The open page's menu item stays in sight (a page opened by link may sit below the fold); otherwise the menu
   // keeps where it was scrolled.

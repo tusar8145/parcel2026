@@ -8,6 +8,7 @@ import { PricingService } from "../pricing/pricing.service";
 import { PackagesService, quoteResponse } from "../packages/packages.service";
 import { quoteRequestOf } from "../packages/packages.controller";
 import { MerchantsService } from "./merchants.service";
+import { ALL_MERCHANTS, merchantScopeIds } from "./merchant-scope";
 import type { merchantStatsQuerySchema } from "./merchants.schemas";
 import { fillSeries, periodBuckets, periodView, resolvePeriod, type Period } from "../../common/period";
 
@@ -58,18 +59,20 @@ export class MerchantStatsService {
    * (not just the page the browser has loaded). Money figures are for owners only.
    */
   async stats(actor: Actor, query: z.infer<typeof merchantStatsQuerySchema>) {
-    const merchant = await this.merchants.resolveOwn(actor, query.merchantId);
-    const merchantId = merchant.id;
+    // "all": the member's active merchants of the type, counts added up; money stays per merchant (none here).
+    const all = query.merchantId === ALL_MERCHANTS;
+    const merchantIds = all ? await merchantScopeIds(this.prisma, actor, query.merchantType) : [(await this.merchants.resolveOwn(actor, query.merchantId)).id];
+    const merchantId = all ? null : merchantIds[0];
     const now = Date.now();
     const today = dhakaDay(now);
     const { year, month } = dhakaParts(now);
     const thisMonth: Window = { start: dhakaMonth(year, month), end: now };
     const lastMonth: Window = { start: dhakaMonth(year, month - 1), end: dhakaMonth(year, month) };
     const inMonth = (w: Window) => ({ gte: new Date(w.start), lt: new Date(w.end) });
-    const base = { merchantId } satisfies Prisma.ParcelWhereInput;
+    const base = { merchantId: { in: merchantIds } } satisfies Prisma.ParcelWhereInput;
 
     const range = resolvePeriod(query, "this_month", new Date(now));
-    const owner = this.isOwner(actor, merchantId);
+    const owner = !!merchantId && this.isOwner(actor, merchantId);
     const [byStatus, awaitingDropOff, createdToday, deliveredToday, pickedUpToday, monthStats, series, customers, rangeFigures] = await Promise.all([
       this.prisma.parcel.groupBy({ by: ["status"], where: base, _count: { _all: true } }),
       // Booked for hub drop-off and not yet handed over (no pickup rider will come).
@@ -77,10 +80,10 @@ export class MerchantStatsService {
       this.prisma.parcel.count({ where: { ...base, createdAt: { gte: new Date(today) } } }),
       this.prisma.parcel.count({ where: { ...base, status: "DELIVERED", deliveredAt: { gte: new Date(today) } } }),
       this.prisma.parcel.count({ where: { ...base, pickedUpAt: { gte: new Date(today) } } }),
-      Promise.all([thisMonth, lastMonth].map(w => this.monthFigures(merchantId, inMonth(w)))),
-      this.series(merchantId, query.period, now),
-      this.customers(merchantId, thisMonth.start),
-      this.rangeFigures(merchantId, range, owner),
+      Promise.all([thisMonth, lastMonth].map(w => this.monthFigures(merchantIds, inMonth(w), !all))),
+      this.series(merchantIds, query.period, now),
+      this.customers(merchantIds, thisMonth.start),
+      this.rangeFigures(merchantIds, range, owner, !all),
     ]);
 
     const counts = Object.fromEntries(byStatus.map(g => [g.status, g._count._all])) as Partial<Record<ParcelStatus, number>>;
@@ -93,6 +96,7 @@ export class MerchantStatsService {
 
     return {
       merchantId,
+      merchantIds,
       generatedAt: new Date(now).toISOString(),
       timezone: "Asia/Dhaka",
       parcels: {
@@ -119,26 +123,26 @@ export class MerchantStatsService {
       customers,
       /** The dashboard period (from / to; default this month) with the previous period of the same length. */
       range: rangeFigures,
-      money: owner ? await this.money(merchantId, now) : null,
+      money: owner && merchantId ? await this.money(merchantId, now) : null,
     };
   }
 
   /** Figures and the orders chart for a period, with the previous period; money for owners only. */
-  private async rangeFigures(merchantId: string, p: Period, owner: boolean) {
+  private async rangeFigures(merchantIds: string[], p: Period, owner: boolean, values: boolean) {
     const win = (w: { start: Date; end: Date }) => ({ gte: w.start, lt: w.end });
     const buckets = periodBuckets(p);
     const [current, previous, pickedUp, cancelled, rows, money, previousMoney] = await Promise.all([
-      this.monthFigures(merchantId, win(p)),
-      this.monthFigures(merchantId, win(p.previous)),
-      this.prisma.parcel.count({ where: { merchantId, pickedUpAt: win(p) } }),
-      this.prisma.parcel.count({ where: { merchantId, status: "PICKUP_CANCELLED", createdAt: win(p) } }),
+      this.monthFigures(merchantIds, win(p), values),
+      this.monthFigures(merchantIds, win(p.previous), values),
+      this.prisma.parcel.count({ where: { merchantId: { in: merchantIds }, pickedUpAt: win(p) } }),
+      this.prisma.parcel.count({ where: { merchantId: { in: merchantIds }, status: "PICKUP_CANCELLED", createdAt: win(p) } }),
       this.prisma.$queryRaw<{ key: string; n: number }[]>`
         SELECT to_char("createdAt" + interval '6 hours', ${buckets.format}) AS key, count(*)::int AS n
         FROM parcels
-        WHERE "merchantId" = ${merchantId}::uuid AND "createdAt" >= ${ts(p.previous.start.getTime())}::timestamp AND "createdAt" < ${ts(p.end.getTime())}::timestamp
+        WHERE "merchantId" = ANY(${merchantIds}::uuid[]) AND "createdAt" >= ${ts(p.previous.start.getTime())}::timestamp AND "createdAt" < ${ts(p.end.getTime())}::timestamp
         GROUP BY 1`,
-      owner ? this.rangeMoney(merchantId, win(p)) : null,
-      owner ? this.rangeMoney(merchantId, win(p.previous)) : null,
+      owner ? this.rangeMoney(merchantIds[0], win(p)) : null,
+      owner ? this.rangeMoney(merchantIds[0], win(p.previous)) : null,
     ]);
     const series = fillSeries(buckets, new Map(rows.map(r => [r.key, r.n])));
     return {
@@ -192,22 +196,25 @@ export class MerchantStatsService {
     return actor.kind === "user" && (actor as UserActor).roles.some(r => r.role === "MERCHANT_OWNER" && r.merchantId === merchantId);
   }
 
-  /** Orders created in the window, their value and charges, and how deliveries resolved. */
-  private async monthFigures(merchantId: string, window: { gte: Date; lt: Date }) {
+  /**
+   * Orders created in the window, their value and charges, and how deliveries resolved. `values` false (All merchants):
+   * no order values or charges, so money of different merchants is never shown as one figure.
+   */
+  private async monthFigures(merchantIds: string[], window: { gte: Date; lt: Date }, values: boolean) {
     const [created, sales, delivered, returned] = await Promise.all([
-      this.prisma.parcel.count({ where: { merchantId, createdAt: window } }),
+      this.prisma.parcel.count({ where: { merchantId: { in: merchantIds }, createdAt: window } }),
       this.prisma.parcel.aggregate({
-        where: { merchantId, createdAt: window, status: { notIn: NOT_A_SALE } },
+        where: { merchantId: { in: merchantIds }, createdAt: window, status: { notIn: NOT_A_SALE } },
         _sum: { codAmount: true, declaredValue: true, totalCharge: true },
       }),
-      this.prisma.parcel.count({ where: { merchantId, status: "DELIVERED", deliveredAt: window } }),
-      this.prisma.parcel.count({ where: { merchantId, status: { in: ["RETURN_SCHEDULED", "RETURNED"] }, updatedAt: window } }),
+      this.prisma.parcel.count({ where: { merchantId: { in: merchantIds }, status: "DELIVERED", deliveredAt: window } }),
+      this.prisma.parcel.count({ where: { merchantId: { in: merchantIds }, status: { in: ["RETURN_SCHEDULED", "RETURNED"] }, updatedAt: window } }),
     ]);
     return {
       created,
-      codValue: money(sales._sum.codAmount),
-      declaredValue: money(sales._sum.declaredValue),
-      deliveryCharges: money(sales._sum.totalCharge),
+      codValue: values ? money(sales._sum.codAmount) : null,
+      declaredValue: values ? money(sales._sum.declaredValue) : null,
+      deliveryCharges: values ? money(sales._sum.totalCharge) : null,
       delivered,
       returned,
       /** Delivered share of the parcels that reached an outcome in the window (null if none). */
@@ -216,10 +223,10 @@ export class MerchantStatsService {
   }
 
   /** Orders per day (7d / 30d) or per month (year), with the previous period for comparison. */
-  private async series(merchantId: string, period: "7d" | "30d" | "year", now: number) {
+  private async series(merchantIds: string[], period: "7d" | "30d" | "year", now: number) {
     if (period === "year") {
       const { year, month } = dhakaParts(now);
-      const rows = await this.countBy(merchantId, "YYYY-MM", dhakaMonth(year - 1, 0));
+      const rows = await this.countBy(merchantIds, "YYYY-MM", dhakaMonth(year - 1, 0));
       const months = Array.from({ length: month + 1 }, (_, m) => m);
       return {
         period,
@@ -231,7 +238,7 @@ export class MerchantStatsService {
     }
     const days = period === "7d" ? 7 : 30;
     const first = dhakaDay(now) - (days - 1) * DAY_MS;
-    const rows = await this.countBy(merchantId, "YYYY-MM-DD", first - days * DAY_MS);
+    const rows = await this.countBy(merchantIds, "YYYY-MM-DD", first - days * DAY_MS);
     const starts = Array.from({ length: days }, (_, i) => first + i * DAY_MS);
     return {
       period,
@@ -246,17 +253,17 @@ export class MerchantStatsService {
     };
   }
 
-  private async countBy(merchantId: string, format: "YYYY-MM-DD" | "YYYY-MM", since: number) {
+  private async countBy(merchantIds: string[], format: "YYYY-MM-DD" | "YYYY-MM", since: number) {
     const rows = await this.prisma.$queryRaw<{ key: string; n: number }[]>`
       SELECT to_char("createdAt" + interval '6 hours', ${format}) AS key, count(*)::int AS n
       FROM parcels
-      WHERE "merchantId" = ${merchantId}::uuid AND "createdAt" >= ${ts(since)}::timestamp
+      WHERE "merchantId" = ANY(${merchantIds}::uuid[]) AND "createdAt" >= ${ts(since)}::timestamp
       GROUP BY 1`;
     return new Map(rows.map(r => [r.key, r.n]));
   }
 
   /** Recipients, keyed by phone number. */
-  private async customers(merchantId: string, monthStart: number) {
+  private async customers(merchantIds: string[], monthStart: number) {
     const [row] = await this.prisma.$queryRaw<{ total: number; repeat: number; new_this_month: number }[]>`
       SELECT count(*)::int AS total,
              count(*) FILTER (WHERE n > 1)::int AS repeat,
@@ -264,7 +271,7 @@ export class MerchantStatsService {
       FROM (
         SELECT "recipientPhone", count(*) AS n, min("createdAt") AS first_at
         FROM parcels
-        WHERE "merchantId" = ${merchantId}::uuid AND status <> 'PICKUP_CANCELLED' AND "recipientPhone" IS NOT NULL
+        WHERE "merchantId" = ANY(${merchantIds}::uuid[]) AND status <> 'PICKUP_CANCELLED' AND "recipientPhone" IS NOT NULL
         GROUP BY "recipientPhone"
       ) recipients`;
     return { total: row.total, newThisMonth: row.new_this_month, repeat: row.repeat, repeatRate: rate(row.repeat, row.total) };

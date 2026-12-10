@@ -51,6 +51,12 @@ export const memberView = (r: Prisma.UserRoleGetPayload<{ include: typeof member
   addedAt: r.createdAt,
 });
 
+/** A merchant's sign-in account as super admin's lists show it (the grant's id is `userRoleId`). */
+export const loginView = (r: Prisma.UserRoleGetPayload<{ include: typeof memberInclude }>) => {
+  const { id, addedAt: _addedAt, ...rest } = memberView(r);
+  return { userRoleId: id, ...rest };
+};
+
 export const apiKeyView = (k: ApiKey) => ({
   id: k.id,
   name: k.name,

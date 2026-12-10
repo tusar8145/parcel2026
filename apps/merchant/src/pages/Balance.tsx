@@ -50,6 +50,7 @@ const qs = (o: Record<string, unknown>) =>
 
 interface Account {
   id: string;
+  merchantId?: string | null;
   kind: "FINANCIAL" | "ECOMMERCE" | string;
   payTo?: { method: string; accountName?: string; accountNumber?: string } | null;
   cod: {
@@ -96,7 +97,8 @@ type Sub = "parcels" | "documents" | "history" | "payments" | "statement";
 export default function Balance() {
   const m = useMerchant();
   const qc = useQueryClient();
-  const account = useQuery({ queryKey: ["m", "account"], queryFn: () => api<Account[]>("/my-accounts").then(rows => rows[0] || null), enabled: m.isOwner });
+  // A person can own several merchants: the account of the merchant open now (none yet → nothing posted so far).
+  const account = useQuery({ queryKey: ["m", "account", m.merchant.id], queryFn: () => api<Account[]>("/my-accounts").then(rows => rows.find(r => r.merchantId === m.merchant.id) ?? null), enabled: m.isOwner });
   useLive(["account.updated"], () => void qc.invalidateQueries({ queryKey: ["m", "account"] }), { enabled: m.isOwner });
   const [sub, setSub] = useState<Sub>("parcels");
   const [stmt, setStmt] = useState({ from: monthStart(), to: today() });

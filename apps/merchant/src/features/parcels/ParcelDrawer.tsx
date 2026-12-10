@@ -106,7 +106,7 @@ export function ParcelContent({ id, close, closeRef, wide = false }: { id: strin
     queryKey: ["m", "parcel", id],
     queryFn: async () => {
       const p = await api<Full>(`/parcels/${encodeURIComponent(id)}`);
-      if (p.merchant && p.merchant.id !== m.merchant.id) throw new ApiError(404, { code: "NOT_FOUND", message: "Not found" });
+      if (p.merchant && !m.covers(p.merchant.id)) throw new ApiError(404, { code: "NOT_FOUND", message: "Not found" });
       return p;
     },
     staleTime: 5_000,

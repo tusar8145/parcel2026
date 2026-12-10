@@ -97,6 +97,20 @@ export interface Merchant {
   plan?: { id: string; name: string; discountPct?: number } | null;
   /** The service package it books with (from /packages/assignments). */
   package?: { id: string; name: string; isDefault?: boolean } | null;
+  /** Who can sign in to its merchant panel (owners first, then staff). */
+  logins?: Login[];
+}
+
+/** A merchant's sign-in account (GET /merchants › logins; `userRoleId` removes it from that merchant). */
+export interface Login {
+  userRoleId: string;
+  userId: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  role: "MERCHANT_OWNER" | "MERCHANT_STAFF" | string;
+  status: string;
+  lastLoginAt: string | null;
 }
 
 /** The classic wording of a merchant account status. */

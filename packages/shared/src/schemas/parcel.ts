@@ -119,7 +119,9 @@ export const listParcelsQuerySchema = z.object({
     .transform(v => (v ? v.split(",").map(s => parseParcelStatus(s)).filter(s => s !== undefined) : undefined)),
   q: optionalText(80), // tracking ID, phone or name
   channel: z.enum(["WEBSITE", "MERCHANT_PORTAL", "MERCHANT_API", "OPERATIONS"]).optional(),
-  merchantId: z.uuid().optional(),
+  /** A merchant, or "all": every active merchant (of `merchantType`) the signed-in member belongs to (merchant panel › All merchants). */
+  merchantId: z.union([z.literal("all"), z.uuid()]).optional(),
+  merchantType: z.enum(["ECOMMERCE", "BANKING_FINANCIAL"]).optional(),
   riderId: z.uuid().optional(),
   hubId: z.uuid().optional(),
   /** PICKUP or DROP_OFF; with dropOffHubId, the parcels to be brought to that hub. */

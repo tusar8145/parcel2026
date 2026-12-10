@@ -308,9 +308,9 @@ function Account({ m, close, onPackage }: { m: Merchant; close: () => void; onPa
   const pkg = useQuery({ queryKey: ["admin", "merchant-package", m.id], queryFn: () => api<{ current: Pkg; scheduled: { package?: Pkg | null; effectiveFrom: string }[] }>(`/merchants/${m.id}/package`) });
   const current = pkg.data?.current;
   const next = pkg.data?.scheduled?.[0];
-  // The owner's sign-in account(s) (role MERCHANT_OWNER).
-  const detail = useQuery({ queryKey: ["admin", "merchant-detail", m.id], queryFn: () => api<{ owners: Owner[] }>(`/merchants/${m.id}`) });
-  const owners = detail.data?.owners ?? [];
+  // Who can sign in: the owners, then the staff.
+  const detail = useQuery({ queryKey: ["admin", "merchant-detail", m.id], queryFn: () => api<{ owners: Owner[]; staff?: Owner[] }>(`/merchants/${m.id}`) });
+  const owners = [...(detail.data?.owners ?? []), ...(detail.data?.staff ?? [])];
   async function save() {
     const value = ({ Active: "ACTIVE", "Under review": "PENDING_REVIEW", Suspended: "SUSPENDED" } as Record<string, string>)[status];
     if (status === initial) {
@@ -396,7 +396,7 @@ function Account({ m, close, onPackage }: { m: Merchant; close: () => void; onPa
               <div key={o.userId} className="login-card">
                 <Facts
                   rows={[
-                    ["Owner", <>{o.name || "—"} {o.status !== "ACTIVE" ? <Pill tone="bad">{o.status === "SUSPENDED" ? "Suspended" : "Disabled"}</Pill> : null}</>],
+                    [o.role === "MERCHANT_STAFF" ? "Staff" : "Owner", <>{o.name || "—"} {o.status !== "ACTIVE" ? <Pill tone="bad">{o.status === "SUSPENDED" ? "Suspended" : "Disabled"}</Pill> : null}</>],
                     ["Mobile (sign-in)", o.phone ? phoneText(o.phone) : "—"],
                     ["Email (sign-in)", o.email || "—"],
                     ["Last sign-in", o.lastLoginAt ? whenFull(o.lastLoginAt) : "Not signed in yet"],
@@ -421,11 +421,44 @@ function Account({ m, close, onPackage }: { m: Merchant; close: () => void; onPa
                   >
                     Set new password
                   </Button>
+                  <Button
+                    size="sm"
+                    title="Let this person sign in to other merchants too, with the same mobile and password"
+                    onClick={() => {
+                      close();
+                      void giveAccess(m, o);
+                    }}
+                  >
+                    Give access to another merchant
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => {
+                      close();
+                      void removeLogin(m, o);
+                    }}
+                  >
+                    Remove from this merchant
+                  </Button>
                 </div>
               </div>
             ))
           ) : (
-            <small className="faint">{`No sign-in account yet: contact ${m.contactName} · ${m.contactEmail || phoneText(m.contactPhone)}.`}</small>
+            <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+              <Pill tone="bad">No login</Pill>
+              <small className="faint">{`No sign-in account yet: contact ${m.contactName} · ${m.contactEmail || phoneText(m.contactPhone)}.`}</small>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  close();
+                  void setUpLogin(m);
+                }}
+              >
+                Set up login
+              </Button>
+            </div>
           )}
         </div>
         <div className="form-section full">
@@ -456,12 +489,115 @@ function Account({ m, close, onPackage }: { m: Merchant; close: () => void; onPa
 }
 
 interface Owner {
+  /** The grant (user role) id: removes this person from the merchant. */
+  id: string;
+  role?: string;
   userId: string;
   name: string | null;
   phone: string | null;
   email: string | null;
   status: string;
   lastLoginAt: string | null;
+}
+
+type LoginRef = Pick<Owner, "userId" | "name" | "phone" | "email">;
+
+/**
+ * Set up a login for a merchant without one (POST /merchants/:id/logins). A mobile that already has an account
+ * gets this merchant too and keeps its own password; a new one gets an account with the password. Nothing is sent.
+ */
+export async function setUpLogin(m: Merchant) {
+  await openForm({
+    title: `Set up login · ${m.name}`,
+    description: "This person signs in to the merchant panel with the mobile number (or email) and the password. Nothing is sent: share the password yourself.",
+    submit: "Set up login",
+    fields: [
+      { id: "name", label: "Owner's name", required: true, full: true, maxLength: 120, value: m.contactName ?? "" },
+      { id: "phone", label: "Mobile number (sign-in)", type: "phone", required: true, value: (m.contactPhone || "").replace(/^\+?880/, "0") },
+      { id: "email", label: "Email (sign-in)", type: "email", value: m.contactEmail ?? "" },
+      {
+        id: "password",
+        label: "Password",
+        full: true,
+        maxLength: 128,
+        placeholder: "At least 10 characters, a letter and a number",
+        hint: "Needed for a new account. If this mobile already has an account, it is added to this merchant and keeps its own password.",
+      },
+      {
+        id: "passwordTools",
+        label: "",
+        type: "static",
+        live: (_v, set) => (
+          <button type="button" className="button sm" onClick={() => set("password", generatePassword())}>
+            Generate a password
+          </button>
+        ),
+      },
+      { id: "sync", label: "Merchant contact", type: "checkbox", value: true, full: true, hint: "Use these as the merchant's contact details too (notices, pickups)" },
+    ],
+    validate: { password: v => (v ? passwordProblem(v) : "") },
+    onSubmit: async v => {
+      const res = await api<{ accountCreated: boolean; login: Owner }>(`/merchants/${m.id}/logins`, {
+        method: "POST",
+        body: { name: v.name.trim(), phone: v.phone, email: v.email.trim() || null, ...(v.password ? { password: v.password } : {}), syncContact: v.sync === "true" },
+      });
+      await reloadLogin(m.id);
+      const who = res.login.name || v.name.trim();
+      return res.accountCreated
+        ? `${who} can sign in to ${m.name} with ${phoneText(res.login.phone)} and the password. Share it with them.`
+        : `${who} already had an account: ${m.name} added. Their password is unchanged; they sign in again to see it.`;
+    },
+  });
+}
+
+/** Give a login more merchants (the same mobile and password): POST /merchants/:id/logins for each one ticked. */
+export async function giveAccess(from: Merchant, login: LoginRef) {
+  const list = queryClient.getQueryData<Merchant[]>(["admin", "merchants"]) ?? [];
+  const options = list
+    .filter(x => x.id !== from.id && !["REJECTED"].includes(x.status))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(x => ({ value: x.id, label: `${x.name} (${x.code})`, group: TYPE_LABEL[x.type], disabled: !!x.logins?.some(l => l.userId === login.userId) }));
+  await openForm({
+    title: `Give ${login.name || "this person"} access to more merchants`,
+    description: `They sign in with ${login.phone ? phoneText(login.phone) : login.email} and their own password, then switch between merchants (or see them all together). Ticked merchants' contact details stay as they are.`,
+    submit: "Give access",
+    wide: true,
+    fields: [{ id: "ids", label: "Merchants", type: "checks", required: true, options }],
+    onSubmit: async v => {
+      const ids = v.ids.split(",").filter(Boolean);
+      const failed: string[] = [];
+      for (const id of ids) {
+        try {
+          await api(`/merchants/${id}/logins`, { method: "POST", body: { name: login.name || "Merchant owner", phone: login.phone, syncContact: false } });
+        } catch (e) {
+          failed.push(`${list.find(x => x.id === id)?.name ?? id}: ${describe(e)}`);
+        }
+      }
+      await Promise.all([reload(), ...ids.map(id => queryClient.invalidateQueries({ queryKey: ["admin", "merchant-detail", id] }))]);
+      if (failed.length) throw new Error(`Not added — ${failed.join(" · ")}`);
+      return `${login.name || "They"} can now sign in to ${ids.length} more merchant${ids.length === 1 ? "" : "s"}. They sign in again to see them.`;
+    },
+  });
+}
+
+/** Take a login off a merchant (DELETE /merchants/:id/logins/:userRoleId); that person is signed out. */
+export async function removeLogin(m: Merchant, login: LoginRef & { id?: string; userRoleId?: string }) {
+  const grant = login.userRoleId ?? login.id;
+  if (!grant) return;
+  const ok = await confirm({
+    title: `Remove ${login.name || "this login"} from ${m.name}?`,
+    message: "They can't sign in to this merchant any more and are signed out now. Their other merchants stay.",
+    ok: "Remove",
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await api(`/merchants/${m.id}/logins/${grant}`, { method: "DELETE" });
+    await reloadLogin(m.id);
+    toast(`${login.name || "The login"} removed from ${m.name}.`, "good");
+  } catch (e) {
+    toastError(e);
+  }
 }
 
 /** The owner's sign-in mobile and email (their user account); by default the merchant's contact follows. */

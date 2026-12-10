@@ -7,6 +7,17 @@ Every fix or feature adds a new version at the top: `## x.y.z — YYYY-MM-DD`, t
 change (`- …`), written for the people who use the panels. Fixes raise the last number (1.0.0 → 1.0.1),
 new features the middle one (1.0.1 → 1.1.0), big changes the first one (1.1.0 → 2.0.0).
 
+## 1.72.0 — 2026-12-09
+- Super admin › merchant lists: a Login column shows who signs in for each merchant (mobile and last sign-in), and a "No login" tab lists the merchants nobody can sign in to yet.
+- Super admin: "Set up login" gives a merchant without one a sign-in account (a new mobile with a password, or an existing account).
+- Super admin › Manage: one login can be given access to several merchants ("Give access to another merchant") or removed from one ("Remove from this merchant"); the person is signed out once so the change applies at once.
+- Merchant panel: people with several merchants open on "All merchants": Overview, New and All orders/requests, Pickup requests and search cover all of them, with a Merchant column and filter. Money stays per merchant, so Balance, Reports and Settings ask which merchant first.
+- Merchant panel: the merchant switcher lists "All merchants" and every merchant; creating an order, importing or requesting a pickup from All merchants asks which merchant it is for.
+- Merchant panel › Balance: an owner of several merchants sees the money of the merchant open now (it could show another of their merchants).
+
+## 1.71.1 — 2026-12-09
+- Courier Operations: the menu shows the number of open support tickets as soon as the panel opens and keeps it up to date (it showed only after opening Support tickets).
+
 ## 1.71.0 — 2026-12-07
 - Scan desk › Rider operation: no rider to choose. Scan a parcel and the step is done for the rider it is assigned to (pickup rider for Pickup from merchant; delivery rider for Start deliveries, Deliver and Could not deliver; the return run's rider for Returned to merchant). A parcel with no rider assigned is refused. The rider's pay and cash are counted as before, and each line in the log shows the rider.
 - Operations app 1.14.0: Rider operation the same way, for operations staff and franchise hubs: no rider to choose, each scan is done for the rider the parcel is assigned to, and a parcel without one is refused.

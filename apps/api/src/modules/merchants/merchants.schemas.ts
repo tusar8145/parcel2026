@@ -4,6 +4,7 @@ import { pageQuerySchema } from "../../common/pagination";
 import { WEBHOOK_EVENTS } from "../notifications/webhooks.service";
 import { apiKeyScopesSchema } from "./api-key-scopes";
 import { periodChecks, periodQueryShape } from "../../common/period";
+import { merchantScopeShape } from "./merchant-scope";
 import { handoverSchema, merchantPlaceSchema, pickupFieldsShape, pickupTimeSchema, websiteSchema } from "./merchant-address";
 
 const text = (min: number, max: number) => z.string().trim().min(min, `Use at least ${min} characters`).max(max, `Use at most ${max} characters`);
@@ -168,6 +169,19 @@ export const addMemberSchema = z.object({
   role: z.enum(["MERCHANT_OWNER", "MERCHANT_STAFF"], "Choose MERCHANT_OWNER or MERCHANT_STAFF"),
 });
 
+/**
+ * Super admin sets up a merchant's login: a known mobile adds that account (its name, email and password stay);
+ * a new mobile makes an account with this password. Nothing is sent.
+ */
+export const adminAddLoginSchema = z.object({
+  name: text(2, 120),
+  phone: phoneSchema,
+  email: emailSchema.nullish(),
+  password: passwordSchema.optional(),
+  /** Use these as the merchant's contact details too. */
+  syncContact: z.boolean().default(true),
+});
+
 export const createApiKeySchema = z.object({
   name: text(2, 80),
   /** Permission scopes. Omit for full access (book, read and cancel parcels). */
@@ -230,7 +244,8 @@ export const listPlansQuerySchema = z.object({
 
 /** Dashboard window: the last 7 or 30 days (by day) or this calendar year (by month), Dhaka time. */
 /** `period`: the older chart (7d / 30d / year). from / to (Dhaka days, default this month): the dashboard's `range` figures and chart. */
-export const merchantStatsQuerySchema = merchantSelectorSchema
+export const merchantStatsQuerySchema = z
+  .object(merchantScopeShape)
   .extend({
     period: z.enum(["7d", "30d", "year"], "Choose 7d, 30d or year").default("7d"),
     ...periodQueryShape,

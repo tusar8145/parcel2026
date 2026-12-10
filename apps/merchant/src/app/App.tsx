@@ -14,6 +14,7 @@ import { MERCHANT_ROLES, MerchantProvider, useMerchant } from "@/lib/merchant";
 import Shell from "./Shell";
 import { labelOf, legacyPath, pageBySlug } from "./nav";
 import ParcelDrawer from "@/features/parcels/ParcelDrawer";
+import { ChooseMerchant } from "@/features/workspace/ChooseMerchant";
 
 const Verification = lazy(() => import("@/pages/Verification"));
 // Overview is the first page: part of the main code (no lazy load), so it shows at once.
@@ -131,11 +132,16 @@ function Router() {
   );
 }
 
+/** The pages that show All merchants together; every other page asks which merchant first. */
+const ALL_MERCHANT_PAGES = ["Overview", "New requests", "All requests", "Pickup requests", "Support"];
+
 function PageRoute() {
+  const m = useMerchant();
   const { page: slug } = useParams();
   if (slug === "notifications") return <Notifications />;
   const page = pageBySlug(slug);
   if (!page) return <Navigate to="/overview" replace />;
+  if (m.all && !ALL_MERCHANT_PAGES.includes(page.id)) return <ChooseMerchant title={labelOf(page, m.doc)} />;
   switch (page.id) {
     case "Overview":
       return <Overview />;

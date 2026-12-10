@@ -10,6 +10,7 @@ import { forbidden } from "../../common/errors";
 import { quoteRequestSchema } from "@delivery-fast/shared";
 import {
   addMemberSchema,
+  adminAddLoginSchema,
   addressRequestQuerySchema,
   adminUpdateMerchantSchema,
   merchantAddressSchema,
@@ -87,6 +88,22 @@ export class MerchantsController {
     return this.merchants.adminUpdate(actor, id, body, meta);
   }
 
+  /** Set up a login: a known mobile gets this merchant too (password unchanged), a new one gets an account. Nothing is sent. */
+  @RequirePermissions("merchant:manage")
+  @Post(":id/logins")
+  @ApiZodBody(adminAddLoginSchema)
+  addLogin(@CurrentActor() actor: Actor, @Param("id", ParseUUIDPipe) id: string, @ZBody(adminAddLoginSchema) body: z.infer<typeof adminAddLoginSchema>, @ReqMeta() meta: RequestMeta) {
+    return this.merchants.addLogin(actor, id, body, meta);
+  }
+
+  /** Take a login off this merchant; that person's sessions end. */
+  @RequirePermissions("merchant:manage")
+  @Delete(":id/logins/:userRoleId")
+  @HttpCode(204)
+  removeLogin(@CurrentActor() actor: Actor, @Param("id", ParseUUIDPipe) id: string, @Param("userRoleId", ParseUUIDPipe) userRoleId: string, @ReqMeta() meta: RequestMeta) {
+    return this.merchants.removeLogin(actor, id, userRoleId, meta);
+  }
+
   /** Operations change the business / pickup address (no approval); the merchant's hub follows the pickup address. */
   @RequirePermissions("merchant:address")
   @Patch(":id/address")
@@ -137,6 +154,12 @@ export class MerchantSelfController {
     private readonly stats: MerchantStatsService,
     private readonly plans: MerchantPlanService,
   ) {}
+
+  /** Every merchant this person belongs to (any status) with their role: the merchant panel's switcher and All merchants. */
+  @Get("workspaces")
+  workspaces(@CurrentUser() actor: UserActor) {
+    return this.merchants.workspaces(actor);
+  }
 
   /** Owners and staff. */
   @Get()

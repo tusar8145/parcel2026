@@ -101,7 +101,7 @@ function SearchDialog({ placeholder, onClose }: { placeholder: string; onClose: 
     return () => document.removeEventListener("keydown", key);
   }, [close]);
 
-  const own = useCallback((p: Found) => !p.merchant || p.merchant.id === m.merchant.id, [m.merchant.id]);
+  const own = useCallback((p: Found) => !p.merchant || m.covers(p.merchant.id), [m]);
   const find = useCallback(
     async (text: string): Promise<Found[]> => {
       const upper = text.toUpperCase();
